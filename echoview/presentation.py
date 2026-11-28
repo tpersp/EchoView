@@ -3,7 +3,7 @@ import math
 
 EDGES = ("left", "right", "top", "bottom")
 DEFAULT_SAFE_AREA = dict.fromkeys(EDGES, 0.0)
-RESOURCE_PROFILES = ("standard", "pi3")
+RESOURCE_PROFILES = ("standard", "standard_lite", "pi3")
 
 
 def bounded_int(value, default, minimum, maximum):
@@ -58,13 +58,14 @@ def text_stretch(pixel_aspect):
 def resource_settings(profile, cfg):
     gui = cfg.get("gui", {})
     low = profile == "pi3"
+    lite = profile == "standard_lite"
     return {
         "blur_radius": 0 if low else bounded_int(gui.get("background_blur_radius", 0), 0, 0, 100),
-        "cache_capacity": min(4 if low else 100, bounded_int(cfg.get("cache_capacity", 15), 15, 0, 100)),
-        "cache_budget": (32 if low else 128) * 1024 * 1024,
-        "decode_pixels": 1280 * 720 if low else 16 * 1024 * 1024,
-        "decode_side": 1920 if low else 8192,
-        "preload_count": 0 if low else bounded_int(cfg.get("preload_count", 1), 1, 0, 2),
+        "cache_capacity": min(4 if low else 8 if lite else 100, bounded_int(cfg.get("cache_capacity", 15), 15, 0, 100)),
+        "cache_budget": (32 if low else 64 if lite else 128) * 1024 * 1024,
+        "decode_pixels": 1280 * 720 if low else 1920 * 1080 if lite else 16 * 1024 * 1024,
+        "decode_side": 1920 if low or lite else 8192,
+        "preload_count": 0 if low or lite else bounded_int(cfg.get("preload_count", 1), 1, 0, 2),
         "progress_interval": 500 if low else 50,
     }
 

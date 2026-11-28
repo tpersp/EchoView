@@ -2292,6 +2292,31 @@ def main():
     try:
         log_message(f"Starting EchoView GUI (v{APP_VERSION}).")
         gui = EchoViewGUI()
+        if sys.platform.startswith("linux"):
+            from echoview import memory_probe
+            from echoview.log_store import append_log
+
+            pending = False
+
+            def request_probe(signum, frame):
+                nonlocal pending
+                pending = True
+
+            def poll_probe():
+                nonlocal pending
+                if not pending:
+                    return
+                pending = False
+                try:
+                    before, after, elapsed = memory_probe.measure()
+                    message = (f"Memory probe: rss_before_kib={before} rss_after_kib={after} "
+                               f"trim_ms={elapsed:.2f}")
+                except (AttributeError, OSError, ValueError) as exc:
+                    message = f"Memory probe unavailable: {type(exc).__name__}"
+                append_log(LOG_PATH, message)
+
+            signal.signal(signal.SIGUSR1, request_probe)
+            gui.heartbeat_timer.timeout.connect(poll_probe)
         gui.run()
     except Exception as e:
         log_message(f"Exception in main: {e}")

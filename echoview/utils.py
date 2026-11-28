@@ -10,6 +10,7 @@ import psutil
 import shutil
 import tempfile
 from functools import lru_cache
+from echoview.presentation import RESOURCE_PROFILES
 
 from echoview.config import (
     APP_VERSION,
@@ -333,7 +334,7 @@ def upgrade_config(cfg):
     """
     changed = False
     displays = cfg.get("displays", {})
-    if cfg.get("resource_profile") not in ("standard", "pi3"):
+    if cfg.get("resource_profile") not in RESOURCE_PROFILES:
         cfg["resource_profile"] = "pi3" if any(d.get("resource_profile") == "pi3" for d in displays.values()) else "standard"
         changed = True
     for dcfg in displays.values():

@@ -81,7 +81,7 @@ def test_invalid_profile_not_saved(settings_client):
     assert not saves
 
 
-@pytest.mark.parametrize('existing,expected',[(None,'pi3'),('standard','standard'),('pi3','pi3')])
+@pytest.mark.parametrize('existing,expected',[(None,'pi3'),('standard','standard'),('standard_lite','standard_lite'),('pi3','pi3')])
 def test_legacy_profile_migration_is_global_and_idempotent(existing,expected):
     cfg={'displays':{'HDMI-1':{'resource_profile':'standard'},'Composite-1':{'resource_profile':'pi3','safe_area':{'left':5}}}}
     if existing is not None:cfg['resource_profile']=existing

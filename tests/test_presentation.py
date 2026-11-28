@@ -70,3 +70,13 @@ def test_external_video_safe_area_and_low_resource_options():
     assert "--vd-lavc-threads=2" in flags
     assert not any(flag.startswith("--ytdl-format=") for flag in flags)
     assert ui.player_presentation_flags({}) == []
+
+
+def test_standard_lite_keeps_blur_with_a_smaller_cache_and_decode_budget():
+    cfg = {"gui": {"background_blur_radius": 20}, "cache_capacity": 15}
+    lite = ui.resource_settings("standard_lite", cfg)
+    assert lite["blur_radius"] == 20
+    assert lite["cache_capacity"] == 8
+    assert lite["cache_budget"] == 64 * 1024 * 1024
+    assert lite["preload_count"] == 0
+    assert ui.decode_size(3840, 2160, lite) == (1920, 1080)
