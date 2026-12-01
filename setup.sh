@@ -788,9 +788,9 @@ cleanup_legacy_watchdog_cron
 if [[ "$AUTO_UPDATE" == "false" ]]; then
   echo
   echo "== Optional: Network Watchdog (systemd timer) =="
-  echo "Primary target is checked first; fallback is checked only if primary fails."
-  echo "Either target responding prevents a network-failure reboot."
-  echo "Configured NAS shares also get bounded recovery checks, with guarded reboot as a last resort."
+  echo "If both targets are configured, only the fallback router is checked."
+  echo "A replying router prevents a network-failure reboot."
+  echo "Only the router is used for reboot decisions."
   read -p "Enable network watchdog timer? (y/n): " setup_watchdog
 
   if [[ "$setup_watchdog" =~ ^[Yy]$ ]]; then

@@ -2310,7 +2310,8 @@ def main():
                 try:
                     before, after, elapsed = memory_probe.measure()
                     message = (f"Memory probe: rss_before_kib={before} rss_after_kib={after} "
-                               f"trim_ms={elapsed:.2f}")
+                               f"trim_ms={elapsed:.2f} {memory_probe.allocator_kib()} "
+                               f"image_cache_kib={sum(w.cache_bytes for w in gui.windows) // 1024}")
                 except (AttributeError, OSError, ValueError) as exc:
                     message = f"Memory probe unavailable: {type(exc).__name__}"
                 append_log(LOG_PATH, message)

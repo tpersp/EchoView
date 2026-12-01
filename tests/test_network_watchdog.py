@@ -38,25 +38,19 @@ main
     return result.stdout,calls.read_text().splitlines() if calls.exists() else []
 
 
-def test_primary_success_never_pings_fallback(tmp_path):
-    output,calls=run_watchdog(tmp_path,'0 0 0 0 0','1')
-    assert calls==['PING nas']*5 and 'REBOOT' not in output
+def test_gateway_success_does_not_depend_on_nas(tmp_path):
+    output, calls = run_watchdog(tmp_path, '1 1 1', '0 0 0 0 0')
+    assert calls == ['PING gateway'] * 5 and 'REBOOT' not in output
 
 
-def test_fallback_success_prevents_reboot(tmp_path):
-    output,calls=run_watchdog(tmp_path,'1 1 1 1 1','0 0 0 0 0')
-    assert calls==['PING nas','PING gateway']*5 and 'REBOOT' not in output
-    assert 'fallback gateway reachable' in output
+def test_gateway_failure_reaches_threshold_even_if_nas_would_reply(tmp_path):
+    output, calls = run_watchdog(tmp_path, '0', '1 1 1')
+    assert calls == ['PING gateway'] * 3 and output.count('REBOOT') == 1
 
 
-def test_both_targets_must_fail_for_threshold(tmp_path):
-    output,calls=run_watchdog(tmp_path,'1 1 1 1 1','1 1 1 1 1')
-    assert calls==['PING nas','PING gateway']*3 and output.count('REBOOT')==1
-
-
-def test_either_target_recovery_resets_consecutive_failures(tmp_path):
-    output,calls=run_watchdog(tmp_path,'1 1 0 1 1','1 0 1 1')
-    assert len(calls)==9 and 'REBOOT' not in output
+def test_gateway_reply_resets_consecutive_failures(tmp_path):
+    output, calls = run_watchdog(tmp_path, '1', '1 1 0 1 1')
+    assert calls == ['PING gateway'] * 5 and 'REBOOT' not in output
 
 
 def test_old_single_target_behavior_is_preserved(tmp_path):

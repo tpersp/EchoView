@@ -107,7 +107,7 @@ run_recovery() {
 }
 
 reboot_system() {
-  run_recovery network
+  run_recovery gateway-failed
 }
 
 main() {
@@ -128,8 +128,10 @@ main() {
     log "ERROR invalid watchdog target; skipping reboot decision"
     return 0
   fi
-  if [ "$fallback" = "$target" ]; then fallback=""; fi
-  if [ -n "$fallback" ]; then log "INFO watchdog fallback configured as $fallback"; fi
+  # Existing NAS-first installs store the router in the fallback field.
+  target="${fallback:-$target}"
+  fallback=""
+  log "INFO watchdog reboot target: $target"
 
   attempts="$WATCHDOG_ATTEMPTS"
   if ! is_positive_int "$attempts"; then
@@ -149,10 +151,6 @@ main() {
     if "$PING_BIN" -c 1 -W 2 "$target" >/dev/null 2>&1; then
       successes=$((successes + 1))
       consecutive=0
-    elif [ -n "$fallback" ] && "$PING_BIN" -c 1 -W 2 "$fallback" >/dev/null 2>&1; then
-      successes=$((successes + 1))
-      consecutive=0
-      log "OK primary $target unavailable; fallback $fallback reachable (attempt $i/$attempts); no reboot"
     else
       failures=$((failures + 1))
       consecutive=$((consecutive + 1))
@@ -173,7 +171,7 @@ main() {
   fi
 
   log "OK connectivity available (primary=$target, fallback=${fallback:-none}; $successes/$attempts successful rounds, $failures failed rounds)"
-  run_recovery storage
+  run_recovery gateway-healthy
 }
 
 main "$@"

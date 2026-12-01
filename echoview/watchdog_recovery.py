@@ -245,7 +245,7 @@ class Recovery:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('mode', nargs='?', choices=('storage', 'network'))
+    parser.add_argument('mode', nargs='?', choices=('storage', 'network', 'gateway-failed', 'gateway-healthy'))
     parser.add_argument('--home', default='/home/pi/EchoView')
     parser.add_argument('--target', default='')
     parser.add_argument('--fallback', default='')
@@ -256,8 +256,9 @@ def main():
         except OSError:return 1
     backend = Backend(args.home)
     try:
-        media = media_root(args.home)
-        mount = discover_mount(media, Path('/etc/fstab').read_text())
+        mount = None
+        if args.mode in ('storage', 'network'):
+            mount = discover_mount(media_root(args.home), Path('/etc/fstab').read_text())
         store = StateStore(args.home)
         with (store.directory / 'state.lock').open('a') as lock:
             try:fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -269,7 +270,14 @@ def main():
                 for key in ('storage_since', 'mount_at', 'mount_attempts', 'network_at', 'healthy_since'):state.pop(key, None)
                 state['boot'] = boot
             recovery = Recovery(state, backend, store.save, time.time(), float(Path('/proc/uptime').read_text().split()[0]))
-            if args.mode == 'network':recovery.network(mount, [args.target, args.fallback])
+            if args.mode == 'gateway-failed':
+                state.pop('healthy_since', None)
+                if backend.reachable([args.target]):
+                    recovery.mark_healthy()
+                else:
+                    recovery.reboot('configured gateway did not respond to repeated pings')
+            elif args.mode == 'gateway-healthy':recovery.mark_healthy()
+            elif args.mode == 'network':recovery.network(mount, [args.target, args.fallback])
             elif mount:recovery.storage(mount)
             else:recovery.mark_healthy()
             if state != before:store.save(state)
