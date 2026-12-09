@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     movie=QMovie(str(gif)); window.current_movie=movie
     window.foreground_label.setMovie(movie); movie.start()
     window.current_mode = 'random_image'
-    line = window.crt_overlay
+    line = window.crt_overlays[0]
     assert not line.timer.isActive() and not line.isVisible()
     cfg['displays']['fixture']['overlay'] = {'crt_rolling_line': True}
     assert apply(cfg, ['fixture'], kind='overlay')
@@ -182,6 +182,26 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     cfg['displays']['fixture']['overlay']['crt_scanlines'] = False
     assert apply(cfg, ['fixture'], kind='overlay')
     assert not scanlines.isVisible() and movie.state() == QMovie.Running
+
+    cfg['displays']['fixture']['overlay'] = {'crt_timers': [
+        {'interval_seconds': 10, 'effects': ['crt_distortion']},
+        {'interval_seconds': 40, 'effects': ['crt_signal_dropout']},
+    ]}
+    assert apply(cfg, ['fixture'], kind='overlay')
+    rolling, dropout = window.crt_overlays
+    assert rolling is line
+    assert 6_000 <= rolling.timer.interval() <= 14_000
+    assert 24_000 <= dropout.timer.interval() <= 56_000
+    rolling._step()
+    rolling.started_at -= .5
+    rolling._step()
+    dropout._step()
+    assert rolling.active_effect == 'rolling' and rolling.isVisible()
+    assert dropout.active_effect == 'dropout' and dropout.isVisible()
+    cfg['displays']['fixture']['overlay']['crt_timers'].pop()
+    assert apply(cfg, ['fixture'], kind='overlay')
+    assert window.crt_overlays == [rolling] and rolling.isVisible()
+    assert movie.state() == QMovie.Running
     for mode in ('random_image','videos','web_page','spotify'):
         window.current_mode=mode
         if mode=='spotify':
@@ -243,5 +263,6 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     window.close(); app.processEvents()
     print('Native CRT overlay passed: separate and combined effects, shifted picture pixels, live settings and uninterrupted GIF.')
     print('Native CRT additions passed: sync twitch and return, signal dropout, static scanline texture, and live toggles.')
+    print('Native CRT timers passed: different pauses, concurrent effects and live timer removal.')
     print('Native clock live apply passed across images/video/web/Spotify: enable, disable, size, contrast, color, stable window and unchanged media/timers.')
     print('Native live apply passed: same window/timeline/artwork/poll timer, layout/progress changes, stale request rejection and paused fallback preservation.')

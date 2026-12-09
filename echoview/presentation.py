@@ -8,6 +8,10 @@ CRT_OVERLAY_LIMITS = {
     "crt_intensity": (65, 1, 100),
     "crt_interval_seconds": (25, 5, 300),
 }
+CRT_TIMED_EFFECTS = (
+    "crt_rolling_line", "crt_distortion", "crt_sync_twitch", "crt_signal_dropout",
+)
+CRT_MAX_TIMERS = 8
 
 
 def bounded_int(value, default, minimum, maximum):
@@ -15,6 +19,23 @@ def bounded_int(value, default, minimum, maximum):
         return max(minimum, min(maximum, int(value)))
     except (ValueError, TypeError, OverflowError):
         return default
+
+
+def crt_timer_settings(settings):
+    """Resolve saved timer rows, including the original single-timer settings."""
+    limits = CRT_OVERLAY_LIMITS["crt_interval_seconds"]
+    if "crt_timers" not in settings:
+        return [{
+            "interval_seconds": bounded_int(settings.get("crt_interval_seconds"), *limits),
+            "effects": [effect for effect in CRT_TIMED_EFFECTS if settings.get(effect)],
+        }]
+    rows = settings["crt_timers"]
+    if not isinstance(rows, list):
+        return []
+    return [{
+        "interval_seconds": bounded_int(row.get("interval_seconds"), *limits),
+        "effects": [effect for effect in CRT_TIMED_EFFECTS if effect in row["effects"]],
+    } for row in rows[:CRT_MAX_TIMERS] if isinstance(row, dict) and isinstance(row.get("effects"), list)]
 
 
 def safe_area_settings(values, strict=False):

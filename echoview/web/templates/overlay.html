@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% import 'components/fields.html' as f %}
+{% import 'components/crt_timer.html' as crt %}
 {% block title %}Overlays{% endblock %}
 {% block content %}
 <div class="page-section">
@@ -34,20 +35,25 @@
           </div>
           <div class="section-heading"><small data-preview-status role="status">Connecting…</small><small>Device time · {{ overlay_clock.zone }}</small></div>
         </div>
-        <section class="crt-effects">
+        <section class="crt-effects" data-crt-timers data-timer-limit="{{ crt_max_timers }}">
           <div class="section-heading"><h3>CRT effects</h3></div>
-          <div class="toggle-grid">
-            {% for key, label in crt_toggles.items() %}
-              <input type="hidden" name="{{ pre }}{{ key }}_present" value="1">
-              {{ f.toggle(pre ~ key,label,over.get(key,false),value='on') }}
-            {% endfor %}
-          </div>
           <div class="fields-grid">
-            {% for key, label in [('crt_intensity','Intensity (%)'), ('crt_interval_seconds','Average pause between effects (seconds)')] %}
-              {% set limits = crt_limits[key] %}
-              {{ f.input(pre ~ key,label,over.get(key,limits[0]),'number',min=limits[1],max=limits[2],step=1,required=true) }}
+            <input type="hidden" name="{{ pre }}crt_scanlines_present" value="1">
+            {{ f.toggle(pre ~ 'crt_scanlines','Scanlines',over.crt_scanlines|default(false),value='on') }}
+            {% set limits = crt_limits.crt_intensity %}
+            {{ f.input(pre ~ 'crt_intensity','Intensity (%)',over.get('crt_intensity',limits[0]),'number',min=limits[1],max=limits[2],step=1,required=true) }}
+          </div>
+          <input type="hidden" name="{{ pre }}crt_timers_present" value="1">
+          {% set pause_limits = crt_limits.crt_interval_seconds %}
+          <div data-crt-timer-list>
+            {% for timer in crt_timers[monitor_name] %}
+              {{ crt.timer_row(pre, loop.index0, timer.interval_seconds, timer.effects, pause_limits, crt_effects) }}
             {% endfor %}
           </div>
+          <template data-crt-timer-template>
+            {{ crt.timer_row(pre, '__timer__', pause_limits[0], [], pause_limits, crt_effects) }}
+          </template>
+          <button class="quiet" type="button" data-crt-add>Add timer</button>
         </section>
       </section>
       {% endfor %}
@@ -59,6 +65,7 @@
 
 {% block extra_scripts %}
 <script src="{{ url_for('static', filename='overlay_preview.js') }}"></script>
+<script src="{{ url_for('static', filename='crt_timers.js') }}"></script>
 <script>
   document.getElementById('overlay-settings-form').addEventListener('submit', event => {
     const button = event.target.querySelector('button[type="submit"]');

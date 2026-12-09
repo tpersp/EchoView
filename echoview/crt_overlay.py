@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QPoint, QRect, QTimer
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import QWidget
 
-from echoview.presentation import CRT_OVERLAY_LIMITS, bounded_int
+from echoview.presentation import CRT_OVERLAY_LIMITS
 
 DISTORTION_OFFSETS = tuple(sin(tau * index / 20) for index in range(21))
 
@@ -41,18 +41,18 @@ class CRTOverlay(QWidget):
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self._step)
 
-    def apply_settings(self, settings):
-        intensity = bounded_int(settings.get("crt_intensity"), *CRT_OVERLAY_LIMITS["crt_intensity"])
-        interval = bounded_int(settings.get("crt_interval_seconds"), *CRT_OVERLAY_LIMITS["crt_interval_seconds"])
+    def apply_settings(self, timer, intensity):
+        interval = timer["interval_seconds"]
+        selected = timer["effects"]
         interval_changed = interval != self.interval_seconds
         self.intensity = intensity
         self.interval_seconds = interval
-        self.draw_line = bool(settings.get("crt_rolling_line", False))
-        self.distort_picture = bool(settings.get("crt_distortion", False))
+        self.draw_line = "crt_rolling_line" in selected
+        self.distort_picture = "crt_distortion" in selected
         self.effects = tuple(effect for effect, enabled in (
             ("rolling", self.draw_line or self.distort_picture),
-            ("twitch", settings.get("crt_sync_twitch")),
-            ("dropout", settings.get("crt_signal_dropout")),
+            ("twitch", "crt_sync_twitch" in selected),
+            ("dropout", "crt_signal_dropout" in selected),
         ) if enabled)
         if not self.effects:
             self.stop()

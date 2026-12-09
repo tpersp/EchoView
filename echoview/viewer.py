@@ -64,7 +64,8 @@ from echoview.spotify_state import state_directory
 from echoview.web.spotify_auth import fingerprint
 from echoview.presentation import (safe_bounds, safe_area_settings, overlay_bounds, text_stretch,
                                    resource_settings, trim_image_cache,
-                                   player_presentation_flags, bounded_int, runtime_display_settings)
+                                   player_presentation_flags, bounded_int, runtime_display_settings,
+                                   CRT_OVERLAY_LIMITS, crt_timer_settings)
 from echoview.displays import (discover_monitors, reconcile_displays, screen_assignments,
                                apply_output_mode, display_pixel_aspect, fit_dimensions, DISPLAY_ASPECTS)
 from echoview.utils import (
@@ -267,10 +268,9 @@ class DisplayWindow(QMainWindow):
         self.hls_player.playbackStateChanged.connect(self._on_hls_state)
         self.hls_video_widget.videoSink().videoSizeChanged.connect(self.setup_layout)
 
-        from echoview.crt_overlay import CRTOverlay, CRTScanlines
+        from echoview.crt_overlay import CRTScanlines
         self.crt_scanlines = CRTScanlines(self.main_widget)
-        self.crt_overlay = CRTOverlay(self.main_widget, self._crt_overlay_bounds,
-                                      self._crt_picture_layers, self.clock_label)
+        self.crt_overlays = []
 
         # Timers
         self.slideshow_timer = QTimer(self)
@@ -1159,7 +1159,8 @@ class DisplayWindow(QMainWindow):
         self.spotify_fetch_id += 1
         self.slideshow_timer.stop()
         self.media_refresh_timer.stop()
-        self.crt_overlay.stop()
+        for overlay in self.crt_overlays:
+            overlay.stop()
         self.schedule_timer.stop()
         self.spotify_progress_timer.stop()
         self._stop_external_browser()
@@ -1172,7 +1173,8 @@ class DisplayWindow(QMainWindow):
 
     @Slot()
     def reload_settings(self, cfg=None):
-        self.crt_overlay.stop()
+        for overlay in self.crt_overlays:
+            overlay.stop()
         self.media_refresh_generation += 1
         self.media_refresh_pending = None
         self.media_refresh_aspects = {}
@@ -2218,8 +2220,7 @@ class DisplayWindow(QMainWindow):
 
     def _set_overlay(self, settings):
         self.overlay_config = dict(settings)
-        self.crt_overlay.apply_settings(settings)
-        self.crt_scanlines.apply_settings(settings, self.crt_overlay.intensity)
+        self._apply_crt_settings(settings)
         self.clock_label.useDifference = bool(settings.get('auto_negative_font', False))
         color = settings.get('font_color', '#FFFFFF')
         self.clock_label.setStyleSheet('background: transparent;' if self.clock_label.useDifference else
@@ -2231,6 +2232,22 @@ class DisplayWindow(QMainWindow):
         if self.clock_timer.interval() != interval:
             self.clock_timer.setInterval(interval)
         self.clock_label.update()
+
+    def _apply_crt_settings(self, settings):
+        from echoview.crt_overlay import CRTOverlay
+
+        intensity = bounded_int(settings.get("crt_intensity"), *CRT_OVERLAY_LIMITS["crt_intensity"])
+        timers = crt_timer_settings(settings)
+        while len(self.crt_overlays) > len(timers):
+            overlay = self.crt_overlays.pop()
+            overlay.stop()
+            overlay.deleteLater()
+        while len(self.crt_overlays) < len(timers):
+            self.crt_overlays.append(CRTOverlay(self.main_widget, self._crt_overlay_bounds,
+                                                self._crt_picture_layers, self.clock_label))
+        for overlay, timer in zip(self.crt_overlays, timers):
+            overlay.apply_settings(timer, intensity)
+        self.crt_scanlines.apply_settings(settings, intensity)
 
     def apply_overlay_settings(self, cfg):
         display = cfg.get('displays', {}).get(self.disp_name, {})

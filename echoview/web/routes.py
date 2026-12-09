@@ -33,7 +33,10 @@ from echoview.utils import (
 from echoview.spotify_state import read_state, state_directory
 from echoview.live_settings import visual_changes, request_update
 from echoview.web.spotify_auth import DEFAULT_SCOPE, validate_config, cached_status, oauth_client, auth_method
-from echoview.presentation import safe_area_settings, RESOURCE_PROFILES, EDGES, CRT_OVERLAY_LIMITS
+from echoview.presentation import (
+    safe_area_settings, RESOURCE_PROFILES, EDGES, CRT_OVERLAY_LIMITS,
+    CRT_MAX_TIMERS, CRT_TIMED_EFFECTS, crt_timer_settings,
+)
 from echoview.displays import (discover_monitors, reconcile_displays, mode_choices,
                                apply_output_mode, DISPLAY_ASPECTS, display_pixel_aspect)
 from echoview import embed_utils
@@ -53,6 +56,31 @@ CRT_OVERLAY_TOGGLES = {
     'crt_scanlines': 'Scanlines',
     'crt_signal_dropout': 'Signal dropout',
 }
+
+
+def _read_crt_timers(form, monitor):
+    row_ids = form.getlist(f'{monitor}_crt_timer_row')
+    if len(row_ids) > CRT_MAX_TIMERS:
+        raise ValueError(f'Use up to {CRT_MAX_TIMERS} CRT timers per display.')
+    if len(set(row_ids)) != len(row_ids) or any(not row.isascii() or not row.isdecimal() for row in row_ids):
+        raise ValueError('Invalid CRT timer rows.')
+    _, minimum, maximum = CRT_OVERLAY_LIMITS['crt_interval_seconds']
+    timers = []
+    for row in row_ids:
+        prefix = f'{monitor}_crt_timer_{row}'
+        try:
+            interval = int(form.get(f'{prefix}_interval', ''))
+        except ValueError:
+            interval = minimum - 1
+        if not minimum <= interval <= maximum:
+            raise ValueError(f'CRT timer pause must be a whole number from {minimum} to {maximum} seconds.')
+        selected = form.getlist(f'{prefix}_effects')
+        if any(effect not in CRT_TIMED_EFFECTS for effect in selected):
+            raise ValueError('Choose valid CRT timer effects.')
+        timers.append({'interval_seconds': interval,
+                       'effects': [effect for effect in CRT_TIMED_EFFECTS if effect in selected]})
+    return timers
+
 
 def detect_monitors_extended():
     return discover_monitors()
@@ -968,6 +996,13 @@ def overlay_config():
                     return f'{label} must be a whole number from {minimum} to {maximum}.', 400
                 if key in old_overlay or value != default:
                     new_overlay[key] = value
+            if f'{monitor}_crt_timers_present' in request.form:
+                try:
+                    timers = _read_crt_timers(request.form, monitor)
+                except ValueError as exc:
+                    return str(exc), 400
+                if 'crt_timers' in old_overlay or timers != crt_timer_settings(new_overlay):
+                    new_overlay['crt_timers'] = timers
             if new_overlay['clock_position'] not in positions:
                 return 'Choose a valid clock position.', 400
             if new_overlay != old_overlay:
@@ -998,7 +1033,10 @@ def overlay_config():
             monitors=monitors_cfg,
             overlay_defaults=cfg.get('overlay', {}),
             crt_limits=CRT_OVERLAY_LIMITS,
-            crt_toggles=CRT_OVERLAY_TOGGLES,
+            crt_effects={key: CRT_OVERLAY_TOGGLES[key] for key in CRT_TIMED_EFFECTS},
+            crt_timers={name: crt_timer_settings(display.get('overlay', cfg.get('overlay', {})))
+                        for name, display in monitors_cfg.items()},
+            crt_max_timers=CRT_MAX_TIMERS,
             preview_geometry={name: clock_preview_geometry(display, name, inventory.get(name, {}))
                               for name, display in monitors_cfg.items()},
             overlay_clock=scheduling.device_clock(),

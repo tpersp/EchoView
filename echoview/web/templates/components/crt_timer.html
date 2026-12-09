@@ -1,0 +1,15 @@
+{% import 'components/fields.html' as f %}
+{% macro timer_row(pre, row, interval, selected, limits, effects) %}
+  <fieldset class="crt-timer" data-crt-timer>
+    <legend data-crt-timer-title>Timer</legend>
+    <input type="hidden" name="{{ pre }}crt_timer_row" value="{{ row }}" data-crt-timer-id>
+    {% set prefix = pre ~ 'crt_timer_' ~ row %}
+    {{ f.input(prefix ~ '_interval','Average pause (seconds)',interval,'number',min=limits[1],max=limits[2],step=1,required=true) }}
+    <div class="toggle-grid">
+      {% for key, label in effects.items() %}
+        {{ f.toggle(prefix ~ '_effects',label,key in selected,value=key) }}
+      {% endfor %}
+    </div>
+    <button class="quiet" type="button" data-crt-remove>Remove timer</button>
+  </fieldset>
+{% endmacro %}
