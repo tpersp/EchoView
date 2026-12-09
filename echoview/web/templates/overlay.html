@@ -7,7 +7,7 @@
   <header class="page-header"><div><h1>Overlays</h1></div><span class="pill">{{ monitors|length }} displays</span></header>
   {% for message in get_flashed_messages() %}<div class="flash-message" role="status">{{ message }}</div>{% endfor %}
   <form id="overlay-settings-form" data-clock-seconds="{{ overlay_clock.seconds }}" data-clock-iso="{{ overlay_clock.iso }}" method="post" action="{{ url_for('main.overlay_config') }}">
-    <div class="panel-grid">
+    <div class="panel-grid overlay-panels">
       {% for monitor_name, monitor_cfg in monitors.items() %}
       {% set over = monitor_cfg.overlay|default(overlay_defaults|default({})) %}
       {% set pre = monitor_name ~ '_' %}
@@ -20,11 +20,11 @@
           {{ f.toggle(pre ~ 'clock_blink_separators','Blink separators',over.clock_blink_separators|default(false),value='on') }}
           {{ f.toggle(pre ~ 'auto_negative_font','Automatic text contrast',over.auto_negative_font|default(false),value='on') }}
         </div>
-        <div class="fields-grid form-actions">
+        <div class="fields-grid overlay-clock-fields">
           {{ f.select(pre ~ 'clock_format','Clock format',over.clock_format|default('24'), [('24','24-hour'),('12','12-hour · AM/PM')]) }}
           {{ f.input(pre ~ 'clock_font_size','Clock text size',over.clock_font_size|default(26),'number',min=8,max=512) }}
           {{ f.input(pre ~ 'font_color','Text color',over.font_color|default('#FFFFFF'),'color') }}
-          <div class="full-width">{{ f.select(pre ~ 'clock_position','Clock position',over.clock_position|default('bottom-center'), [('top-left','Top left'),('top-center','Top center'),('top-right','Top right'),('center','Center'),('bottom-left','Bottom left'),('bottom-center','Bottom center'),('bottom-right','Bottom right')]) }}</div>
+          {{ f.select(pre ~ 'clock_position','Clock position',over.clock_position|default('bottom-center'), [('top-left','Top left'),('top-center','Top center'),('top-right','Top right'),('center','Center'),('bottom-left','Bottom left'),('bottom-center','Bottom center'),('bottom-right','Bottom right')]) }}
         </div>
         <div class="overlay-preview" data-overlay-preview data-display="{{ monitor_name }}" data-frame-url="{{ url_for('main.overlay_preview_frame', display=monitor_name) }}" data-geometry='{{ preview_geometry[monitor_name]|tojson }}'>
           <div class="section-heading"><h3>Clock preview</h3><div class="form-actions"><label><input type="checkbox" data-preview-live> Live</label><button type="button" class="quiet" data-preview-refresh>Refresh</button></div></div>
