@@ -56,6 +56,15 @@ def main():
         identity = window.winId()
         assert window.current_mode == 'mixed' and window.current_movie is not None
         assert window.last_displayed_path.endswith('animation.gif')
+        assert window.media_refresh_timer.interval() == 60_000
+        frames[1].save(root / 'Morning' / 'new.gif')
+        window.media_refresh_timer.start(25)
+        wait_for(lambda: window.media_refresh_pending is not None)
+        window.media_refresh_timer.start(60_000)
+        assert window.current_movie is not None
+        assert window.last_displayed_path.endswith('animation.gif')
+        window.next_image()
+        assert window.last_displayed_path.endswith('new.gif')
         Clock.value = datetime(2026, 11, 18, 14)
         window._check_schedule()
         wait_for(lambda: window.current_pixmap is not None)
@@ -78,11 +87,11 @@ def main():
         assert not window.image_list
         (root / 'Recovering').mkdir()
         frames[0].save(root / 'Recovering' / 'returned.png')
-        window.schedule_retry_due = 0
-        window._check_schedule()
-        assert window.last_displayed_path.endswith('returned.png')
+        window._start_media_refresh()
+        wait_for(lambda: (window.last_displayed_path or '').endswith('returned.png'))
         window.close()
         assert not window.schedule_timer.isActive()
+        assert not window.media_refresh_timer.isActive()
         app.processEvents()
         print('Real Qt schedule passed: GIF → image → grouped video selection, stable window, no repeated switching, media recovery and timer cleanup. No NAS media or live playback was touched.')
 

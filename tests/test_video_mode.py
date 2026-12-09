@@ -440,40 +440,54 @@ def test_schedule_switches_once_on_boundary_without_systemd(monkeypatch):
     assert events == ['switch', ('play', True), 'switch', ('play', True)]
 
 
-def test_schedule_retries_missing_media_at_most_every_30_seconds(monkeypatch):
-    from datetime import datetime
-    from echoview import scheduling
-    class Clock:
-        @staticmethod
-        def now(): return datetime(2026, 11, 18, 7)
-    monkeypatch.setattr(viewer, 'datetime', Clock)
-    elapsed = [0]
-    monkeypatch.setattr(viewer.time, 'monotonic', lambda: elapsed[0])
+def test_refresh_recovers_empty_schedule_and_ignores_old_results():
     window = DisplayWindow.__new__(DisplayWindow)
     window.running = True
-    window.schedule_source = {'mode': 'scheduled'}
-    window.schedule_entries = scheduling.normalize_schedule([{'time': '06:00', 'folders': ['Photos']}])
-    _, window.schedule_key = scheduling.effective_settings(window.schedule_source, window.schedule_entries, Clock.now())
-    window.schedule_retry_due = 30
-    window.image_list = []
     window.current_mode = 'mixed'
+    window.image_list = []
+    window.media_refresh_pending = None
+    window.media_refresh_generation = 2
     calls = []
-    available = [False]
-    def build():
-        calls.append('scan')
-        if available[0]: window.image_list = ['back-online.jpg']
-    window.build_local_image_list = build
-    window.next_image = lambda force=False: calls.append(('play', force))
-    window._check_schedule()
-    elapsed[0] = 31
-    window._check_schedule()
-    elapsed[0] = 60
-    window._check_schedule()
-    assert calls == ['scan']
-    available[0] = True
-    elapsed[0] = 62
-    window._check_schedule()
-    assert calls == ['scan', 'scan', ('play', True)] and window.index == -1
+    window.next_image = lambda: calls.append(window.media_refresh_pending)
+    window._receive_media_refresh(1, (['old-slot.jpg'], {}))
+    assert window.media_refresh_pending is None
+    window._receive_media_refresh(2, (['new-slot.gif'], {}))
+    assert calls == [['new-slot.gif']]
+
+
+def test_media_scan_stages_videos_until_the_next_boundary(tmp_path, monkeypatch):
+    folder = tmp_path / 'Videos'
+    folder.mkdir()
+    original = str(folder / 'a.mp4')
+    added = str(folder / 'b.webm')
+    for name in ('a.mp4', 'b.webm', 'ignored.gif'):
+        (folder / name).touch()
+
+    monkeypatch.setattr(viewer, 'IMAGE_DIR', str(tmp_path))
+    tasks = []
+    monkeypatch.setattr(viewer.threading, 'Thread',
+                        lambda target, **kwargs: types.SimpleNamespace(start=lambda: tasks.append(target)))
+    window = DisplayWindow.__new__(DisplayWindow)
+    window.running = True
+    window.current_mode = 'videos'
+    window.disp_cfg = {'video_category': 'Videos'}
+    window.image_list = [original]
+    window.index = 0
+    window.last_displayed_path = original
+    window.media_refresh_pending = None
+    window.media_refresh_aspects = {}
+    window.media_refresh_generation = 1
+    window.media_refresh_busy = False
+    window.media_refresh_ready = types.SimpleNamespace(emit=window._receive_media_refresh)
+
+    window._start_media_refresh()
+    window._start_media_refresh()
+    assert len(tasks) == 1
+    tasks[0]()
+    assert window.image_list == [original]
+    assert window.media_refresh_pending == [original, added]
+    window._apply_media_refresh(video=True)
+    assert window.image_list[window.index] == added
 
 
 def test_scheduled_videos_gather_all_selected_folders():

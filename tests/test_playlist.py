@@ -49,3 +49,42 @@ def test_jitter_samples_both_ends_and_preserves_a_one_second_minimum(monkeypatch
     assert playlist.image_delay_ms(settings) == 3000
     settings["image_interval"] = 15
     assert playlist.image_delay_ms(settings) == 18000
+
+
+def test_refresh_preserves_shuffle_progress_and_queues_new_gifs():
+    paths = ['played.jpg', 'current.gif', 'deleted.png', 'queued.jpg']
+    discovered = ['played.jpg', 'current.gif', 'queued.jpg', 'added.gif']
+    rotation, index = playlist.refresh_rotation(paths, 2, discovered, 'current.gif', shuffle=True)
+    assert rotation[:index] == ['played.jpg', 'current.gif']
+    assert rotation[index:] == ['queued.jpg', 'added.gif']
+
+
+def test_refresh_keeps_the_ordered_position():
+    discovered = ['a.png', 'b.gif', 'c.jpg']
+    paths, index = playlist.refresh_rotation(['a.png', 'c.jpg'], 1, discovered, 'a.png', shuffle=False)
+    assert paths[index] == 'b.gif'
+
+
+def test_scan_refresh_keeps_unavailable_folders_and_checks_new_aspects(tmp_path):
+    unavailable = tmp_path / 'offline'
+    online = tmp_path / 'online'
+    online.mkdir()
+    cached = online / 'old.png'
+    new = online / 'new.GIF'
+    ignored = online / 'clip.mp4'
+    for path in (cached, new, ignored):
+        path.touch()
+    retained = str(unavailable / 'existing.jpg')
+    inspected = []
+
+    def classify(path):
+        inspected.append(path)
+        return 'landscape'
+
+    paths, aspects = playlist.scan_media_refresh(
+        [str(unavailable), str(online)], playlist.IMAGE_EXTENSIONS, '',
+        [retained, str(cached)], 'landscape', {str(cached): 'landscape'}, classify,
+    )
+    assert paths == [retained, str(new), str(cached)]
+    assert inspected == [str(new)]
+    assert aspects[str(new)] == 'landscape'

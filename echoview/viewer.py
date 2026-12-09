@@ -17,7 +17,7 @@ import signal
 import re
 from typing import Optional, List
 from datetime import datetime
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 from echoview.config import APP_VERSION, IMAGE_DIR, LOG_PATH, VIEWER_HOME
@@ -25,7 +25,10 @@ from echoview import scheduling
 from echoview.clock_overlay import format_clock, separators_visible
 from echoview.viewer_watchdog import ViewerWatchdog
 from echoview.image_preloader import ImagePreloader
-from echoview.playlist import image_delay_ms, reshuffle_cycle
+from echoview.playlist import (
+    IMAGE_EXTENSIONS, MEDIA_REFRESH_MS, VIDEO_EXTENSIONS, image_delay_ms,
+    refresh_rotation, reshuffle_cycle, scan_media_folder, scan_media_refresh,
+)
 from echoview.video_rendering import scaling_flags, frame_rate_flags
 
 from echoview.browser import qt_flags, chromium_flags
@@ -117,6 +120,7 @@ class DisplayWindow(QMainWindow):
     spotify_result = Signal(int, object)
     stream_event = Signal(int, str)
     image_ready = Signal(int, object)
+    media_refresh_ready = Signal(int, object)
 
     def __init__(self, disp_name, disp_cfg, assigned_screen=None):
         super().__init__()
@@ -266,10 +270,17 @@ class DisplayWindow(QMainWindow):
         # Timers
         self.slideshow_timer = QTimer(self)
         self.slideshow_timer.timeout.connect(self.next_image)
+        self.media_refresh_generation = 0
+        self.media_refresh_busy = False
+        self.media_refresh_pending = None
+        self.media_refresh_aspects = {}
+        self.media_refresh_ready.connect(self._receive_media_refresh, Qt.QueuedConnection)
+        self.media_refresh_timer = QTimer(self)
+        self.media_refresh_timer.timeout.connect(self._start_media_refresh)
+        self.media_refresh_timer.start(MEDIA_REFRESH_MS)
         self.schedule_source = None
         self.schedule_entries = []
         self.schedule_key = None
-        self.schedule_retry_due = 0
         self.schedule_timer = QTimer(self)
         self.schedule_timer.setInterval(1000)
         self.schedule_timer.timeout.connect(self._check_schedule)
@@ -533,14 +544,7 @@ class DisplayWindow(QMainWindow):
         if self.current_video_proc:
             self.stop_current_video()
 
-        # (NEW) Rebuild the list of videos on demand.  This ensures that if the
-        # list was emptied or a new category is selected, we always have the
-        # latest set of video filenames before attempting to play the next one.
-        if not self.image_list:
-            self.build_local_image_list()
-
-        # (NEW) If there are still no videos after rebuilding, show a message
-        # and return instead of advancing to a non-existent video.
+        self._apply_media_refresh(video=True)
         if not self.image_list:
             self.clear_foreground_label("No videos found")
             return
@@ -1118,6 +1122,7 @@ class DisplayWindow(QMainWindow):
         self._cancel_stream()
         self.spotify_fetch_id += 1
         self.slideshow_timer.stop()
+        self.media_refresh_timer.stop()
         self.schedule_timer.stop()
         self.spotify_progress_timer.stop()
         self._stop_external_browser()
@@ -1130,6 +1135,10 @@ class DisplayWindow(QMainWindow):
 
     @Slot()
     def reload_settings(self, cfg=None):
+        self.media_refresh_generation += 1
+        self.media_refresh_pending = None
+        self.media_refresh_aspects = {}
+        self.fallback_scanned = False
         self.recovery_problem=None
         self.image_request_id += 1
         self._spotify_background_key = None
@@ -1167,7 +1176,6 @@ class DisplayWindow(QMainWindow):
                 pass
             self.disp_cfg, self.schedule_key = scheduling.effective_settings(
                 self.schedule_source, self.schedule_entries, datetime.now())
-            self.schedule_retry_due = time.monotonic() + 30
             self.schedule_timer.start()
 
         self._set_overlay(self.disp_cfg.get("overlay", self.cfg.get("overlay", {})))
@@ -1239,12 +1247,99 @@ class DisplayWindow(QMainWindow):
             # Reuse the existing window and saved config, never restart systemd.
             self.reload_settings(self.cfg)
             self.next_image(force=True)
-        elif key is not None and not self.image_list and time.monotonic() >= self.schedule_retry_due:
-            self.schedule_retry_due = time.monotonic() + 30
-            self.build_local_image_list()
-            if self.image_list:
-                self.index = 0 if self.current_mode == 'videos' else -1
-                self.next_image(force=True)
+
+    def _media_refresh_source(self):
+        mode = self.current_mode
+        fallback = mode == "spotify"
+        if fallback:
+            if self.spotify_info:
+                return None
+            mode = self.disp_cfg.get("fallback_mode", "random_image")
+        specific = ""
+        extensions = IMAGE_EXTENSIONS
+        if mode == "videos":
+            extensions = VIDEO_EXTENSIONS
+            if "_scheduled_folders" in self.disp_cfg:
+                folders = self.disp_cfg["_scheduled_folders"]
+            else:
+                folders = [self.disp_cfg.get("video_category", "")]
+                specific = self.disp_cfg.get("specific_video", "")
+                if specific and (os.path.basename(specific) != specific
+                                 or not specific.lower().endswith(extensions)):
+                    return None
+        elif mode == "mixed":
+            folders = self.disp_cfg.get("mixed_folders", [])
+        elif mode in ("random_image", "specific_image"):
+            folders = [self.disp_cfg.get("image_category", "")]
+            if mode == "specific_image":
+                specific = self.disp_cfg.get("specific_image", "")
+                if not specific:
+                    return None
+        else:
+            return None
+        directories = [os.path.join(IMAGE_DIR, folder) if folder else IMAGE_DIR
+                       for folder in folders if not is_ignored_folder(folder)]
+        if directories:
+            return directories, extensions, specific, fallback
+        return None
+
+    def _start_media_refresh(self):
+        if not self.running or self.media_refresh_busy:
+            return
+        source = self._media_refresh_source()
+        if source is None:
+            return
+        folders, extensions, specific, fallback = source
+        previous = self.media_refresh_pending
+        if previous is None:
+            previous = self.fallback_image_list if fallback else self.image_list
+        previous = tuple(previous)
+        aspect = self.disp_cfg.get("aspect_filter", "any")
+        known_aspects = self.media_refresh_aspects
+        generation = self.media_refresh_generation
+        self.media_refresh_busy = True
+
+        def scan():
+            result = None
+            try:
+                result = scan_media_refresh(folders, extensions, specific, previous, aspect,
+                                            known_aspects, media_aspect_label)
+            finally:
+                try:
+                    self.media_refresh_ready.emit(generation, result)
+                except RuntimeError:
+                    pass  # The window may have been destroyed during a slow scan.
+
+        threading.Thread(target=scan, name="media-refresh", daemon=True).start()
+
+    @Slot(int, object)
+    def _receive_media_refresh(self, generation, result):
+        self.media_refresh_busy = False
+        if not self.running or generation != self.media_refresh_generation or result is None:
+            return
+        self.media_refresh_pending, self.media_refresh_aspects = result
+        if self.current_mode != "spotify" and not self.image_list and self.media_refresh_pending:
+            self.next_image()
+
+    def _apply_media_refresh(self, *, video=False, fallback=False):
+        discovered = getattr(self, "media_refresh_pending", None)
+        if discovered is None:
+            return
+        self.media_refresh_pending = None
+        paths = self.fallback_image_list if fallback else self.image_list
+        index = self.fallback_index if fallback else self.index
+        next_index = (index if video else (index + 1) % len(paths)) if paths else 0
+        shuffle = self.disp_cfg.get("shuffle_videos" if video else "shuffle_mode", False)
+        if (shuffle and Counter(paths) == Counter(discovered)
+                or not shuffle and paths == discovered):
+            return
+        paths, next_index = refresh_rotation(paths, next_index, discovered,
+                                             self.last_displayed_path, shuffle)
+        if fallback:
+            self.fallback_image_list, self.fallback_index = paths, next_index - 1
+        else:
+            self.image_list = paths
+            self.index = next_index if video else next_index - 1
 
     def build_local_image_list(self):
         mode = self.current_mode
@@ -1294,7 +1389,7 @@ class DisplayWindow(QMainWindow):
             elif specific:
                 path = os.path.join(IMAGE_DIR, cat, specific)
                 vids = ([path] if os.path.basename(specific) == specific
-                        and specific.lower().endswith((".mp4", ".mov", ".avi", ".mkv", ".webm"))
+                        and specific.lower().endswith(VIDEO_EXTENSIONS)
                         and os.path.isfile(path) else [])
             else:
                 vids = self.gather_videos(cat)
@@ -1303,40 +1398,19 @@ class DisplayWindow(QMainWindow):
             self.image_list = self._filter_by_aspect(vids)
 
     def gather_images(self, category):
-        base = os.path.join(IMAGE_DIR, category) if category else IMAGE_DIR
-        if is_ignored_folder(base) or is_ignored_folder(category):
-            return []
-        if not os.path.isdir(base):
-            return []
-        results = []
-        try:
-            names = os.listdir(base)
-        except OSError:
-            return []
-        for fname in names:
-            lf = fname.lower()
-            if lf.endswith((".jpg", ".jpeg", ".png", ".gif")):
-                results.append(os.path.join(base, fname))
-        results.sort()
-        return results
+        return self._gather_media(category, IMAGE_EXTENSIONS)
 
     def gather_videos(self, category):
+        return self._gather_media(category, VIDEO_EXTENSIONS)
+
+    def _gather_media(self, category, extensions):
         base = os.path.join(IMAGE_DIR, category) if category else IMAGE_DIR
         if is_ignored_folder(base) or is_ignored_folder(category):
             return []
-        if not os.path.isdir(base):
-            return []
-        results = []
         try:
-            names = os.listdir(base)
+            return scan_media_folder(base, extensions)
         except OSError:
             return []
-        for fname in names:
-            lf = fname.lower()
-            if lf.endswith((".mp4", ".mov", ".avi", ".mkv", ".webm")):
-                results.append(os.path.join(base, fname))
-        results.sort()
-        return results
 
     def _filter_by_aspect(self, paths):
         """Filter media by the configured aspect bucket (any/square/landscape/portrait)."""
@@ -1428,6 +1502,7 @@ class DisplayWindow(QMainWindow):
             self.start_spotify_fetch()
             return
 
+        self._apply_media_refresh()
         if not self.image_list:
             self.clear_foreground_label("No images found")
             return
@@ -1996,7 +2071,10 @@ class DisplayWindow(QMainWindow):
                 return
             fallback_mode = self.disp_cfg.get("fallback_mode", "random_image")
             if fallback_mode in ("random_image", "mixed", "specific_image"):
-                if not self.fallback_image_list:
+                should_scan = (not getattr(self, "fallback_scanned", False)
+                               and getattr(self, "media_refresh_pending", None) is None)
+                self._apply_media_refresh(fallback=True)
+                if should_scan and not self.fallback_image_list:
                     image_list_backup = self.image_list
                     mode_backup = self.current_mode
                     self.current_mode = fallback_mode
@@ -2005,6 +2083,7 @@ class DisplayWindow(QMainWindow):
                     self.current_mode = mode_backup
                     self.image_list = image_list_backup
                     self.fallback_index = -1
+                self.fallback_scanned = True
                 if not self.fallback_image_list:
                     self.clear_foreground_label("No fallback images found")
                 else:
