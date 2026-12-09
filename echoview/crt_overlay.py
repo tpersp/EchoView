@@ -1,6 +1,6 @@
 """CRT overlays for the viewer's Qt surface."""
 
-from math import sin, tau
+from math import ceil, sin, tau
 import random
 import time
 
@@ -16,12 +16,14 @@ DISTORTION_OFFSETS = tuple(sin(tau * index / 20) for index in range(21))
 class CRTOverlay(QWidget):
     FRAME_MS = 40
     SWEEP_SECONDS = 1.4
+    SCANLINE_SECONDS = 1.4
 
-    def __init__(self, parent, bounds, picture_layers, clock_label):
+    def __init__(self, parent, bounds, picture_layers, clock_label, scanlines_changed):
         super().__init__(parent)
         self.bounds = bounds
         self.picture_layers = picture_layers
         self.clock_label = clock_label
+        self.scanlines_changed = scanlines_changed
         self.layers = ()
         self.started_at = None
         self.draw_line = False
@@ -53,6 +55,7 @@ class CRTOverlay(QWidget):
             ("rolling", self.draw_line or self.distort_picture),
             ("twitch", "crt_sync_twitch" in selected),
             ("dropout", "crt_signal_dropout" in selected),
+            ("scanlines", "crt_scanlines" in selected),
         ) if enabled)
         if not self.effects:
             self.stop()
@@ -63,10 +66,13 @@ class CRTOverlay(QWidget):
 
     def stop(self):
         self.timer.stop()
+        had_scanlines = self.active_effect == "scanlines"
         self.started_at = None
         self.active_effect = None
         self.layers = ()
         self.hide()
+        if had_scanlines:
+            self.scanlines_changed()
 
     def _wait(self):
         self.stop()
@@ -85,7 +91,8 @@ class CRTOverlay(QWidget):
                          or (self.active_effect is None and (self.distort_picture or "twitch" in self.effects)))
         picture = self.picture_layers() if needs_picture else ()
         available = tuple(effect for effect in self.effects
-                          if effect == "dropout" or picture or (effect == "rolling" and self.draw_line))
+                          if effect in ("dropout", "scanlines") or picture
+                          or (effect == "rolling" and self.draw_line))
         if not available or (self.active_effect is not None and self.active_effect not in available):
             self._wait()
             return
@@ -94,12 +101,20 @@ class CRTOverlay(QWidget):
         if self.active_effect is None:
             self._begin_effect(random.choice(available), now)
         effect = self.active_effect
+        elapsed = now - self.started_at
+        if effect == "scanlines":
+            remaining = self.SCANLINE_SECONDS - elapsed
+            if remaining <= 0:
+                self._wait()
+            else:
+                self.timer.start(ceil(remaining * 1000))
+            return
+
         layers = picture if effect == "twitch" or (effect == "rolling" and self.distort_picture) else ()
         if layers and not self.layers:
             self.clock_label.raise_()
         self.layers = layers
 
-        elapsed = now - self.started_at
         if effect == "rolling":
             band = self._rolling_band(rect, elapsed)
         else:
@@ -122,6 +137,9 @@ class CRTOverlay(QWidget):
     def _begin_effect(self, effect, now):
         self.active_effect = effect
         self.started_at = now
+        if effect == "scanlines":
+            self.scanlines_changed()
+            return
         self.raise_()
         if effect == "rolling":
             return
@@ -228,8 +246,8 @@ class CRTScanlines(QWidget):
         self.enabled = bool(settings.get("crt_scanlines", False))
         self.intensity = intensity
 
-    def place(self, bounds):
-        if not self.enabled or bounds is None or bounds.isEmpty():
+    def place(self, bounds, *, timed=False):
+        if not (self.enabled or timed) or bounds is None or bounds.isEmpty():
             self.hide()
             return
         spacing = max(2, round(bounds.height() / 270))

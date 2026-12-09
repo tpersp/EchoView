@@ -10,6 +10,7 @@ CRT_OVERLAY_LIMITS = {
 }
 CRT_TIMED_EFFECTS = (
     "crt_rolling_line", "crt_distortion", "crt_sync_twitch", "crt_signal_dropout",
+    "crt_scanlines",
 )
 CRT_MAX_TIMERS = 8
 
@@ -27,7 +28,8 @@ def crt_timer_settings(settings):
     if "crt_timers" not in settings:
         return [{
             "interval_seconds": bounded_int(settings.get("crt_interval_seconds"), *limits),
-            "effects": [effect for effect in CRT_TIMED_EFFECTS if settings.get(effect)],
+            "effects": [effect for effect in CRT_TIMED_EFFECTS
+                        if effect != "crt_scanlines" and settings.get(effect)],
         }]
     rows = settings["crt_timers"]
     if not isinstance(rows, list):

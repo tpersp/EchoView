@@ -358,10 +358,13 @@ def test_crt_timers_preserve_legacy_settings_and_save_independently(controller, 
     monkeypatch.setattr(routes, 'apply_live_settings', lambda cfg, names, kind: True)
     overlay = cfg['displays']['Composite-1']['overlay'] = {
         'crt_rolling_line': True, 'crt_distortion': True, 'crt_interval_seconds': 33,
+        'crt_scanlines': True,
     }
     page = client.get('/overlay_config').data
     assert b'name="Composite-1_crt_timer_0_interval" value="33"' in page
     assert b'value="crt_distortion" checked' in page
+    assert b'name="Composite-1_crt_scanlines" value="on" checked' in page
+    assert b'value="crt_scanlines" checked' not in page
 
     data = overlay_form(cfg)
     data.update({
@@ -370,7 +373,7 @@ def test_crt_timers_preserve_legacy_settings_and_save_independently(controller, 
         'Composite-1_crt_timer_0_interval': '10',
         'Composite-1_crt_timer_0_effects': ['crt_distortion', 'crt_rolling_line'],
         'Composite-1_crt_timer_2_interval': '60',
-        'Composite-1_crt_timer_2_effects': ['crt_signal_dropout'],
+        'Composite-1_crt_timer_2_effects': ['crt_signal_dropout', 'crt_scanlines'],
     })
     data['Composite-1_crt_timer_2_interval'] = '301'
     assert client.post('/overlay_config', data=data).status_code == 400
@@ -379,7 +382,7 @@ def test_crt_timers_preserve_legacy_settings_and_save_independently(controller, 
     assert client.post('/overlay_config', data=data).status_code == 302
     timers = [
         {'interval_seconds': 10, 'effects': ['crt_rolling_line', 'crt_distortion']},
-        {'interval_seconds': 60, 'effects': ['crt_signal_dropout']},
+        {'interval_seconds': 60, 'effects': ['crt_signal_dropout', 'crt_scanlines']},
     ]
     assert saved[-1]['displays']['Composite-1']['overlay']['crt_timers'] == timers
     overlay['crt_timers'] = timers

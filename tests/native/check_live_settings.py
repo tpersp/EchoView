@@ -202,6 +202,26 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     assert apply(cfg, ['fixture'], kind='overlay')
     assert window.crt_overlays == [rolling] and rolling.isVisible()
     assert movie.state() == QMovie.Running
+
+    cfg['displays']['fixture']['overlay']['crt_timers'] = [
+        {'interval_seconds': 10, 'effects': ['crt_scanlines']},
+        {'interval_seconds': 30, 'effects': ['crt_scanlines']},
+    ]
+    assert apply(cfg, ['fixture'], kind='overlay')
+    first, second = window.crt_overlays
+    assert not scanlines.isVisible()
+    first._step()
+    assert first.active_effect == 'scanlines' and scanlines.isVisible()
+    assert 1300 <= first.timer.interval() <= 1400
+    texture = scanlines.tile.cacheKey()
+    second._step()
+    assert second.active_effect == 'scanlines' and scanlines.tile.cacheKey() == texture
+    first.started_at -= first.SCANLINE_SECONDS
+    first._step()
+    assert scanlines.isVisible()
+    second.started_at -= second.SCANLINE_SECONDS
+    second._step()
+    assert not scanlines.isVisible() and movie.state() == QMovie.Running
     for mode in ('random_image','videos','web_page','spotify'):
         window.current_mode=mode
         if mode=='spotify':
@@ -263,6 +283,6 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     window.close(); app.processEvents()
     print('Native CRT overlay passed: separate and combined effects, shifted picture pixels, live settings and uninterrupted GIF.')
     print('Native CRT additions passed: sync twitch and return, signal dropout, static scanline texture, and live toggles.')
-    print('Native CRT timers passed: different pauses, concurrent effects and live timer removal.')
+    print('Native CRT timers passed: different pauses, concurrent effects, timed scanlines and live timer removal.')
     print('Native clock live apply passed across images/video/web/Spotify: enable, disable, size, contrast, color, stable window and unchanged media/timers.')
     print('Native live apply passed: same window/timeline/artwork/poll timer, layout/progress changes, stale request rejection and paused fallback preservation.')

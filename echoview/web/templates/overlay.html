@@ -39,7 +39,7 @@
           <div class="section-heading"><h3>CRT effects</h3></div>
           <div class="fields-grid">
             <input type="hidden" name="{{ pre }}crt_scanlines_present" value="1">
-            {{ f.toggle(pre ~ 'crt_scanlines','Scanlines',over.crt_scanlines|default(false),value='on') }}
+            {{ f.toggle(pre ~ 'crt_scanlines','Always-on scanlines',over.crt_scanlines|default(false),value='on') }}
             {% set limits = crt_limits.crt_intensity %}
             {{ f.input(pre ~ 'crt_intensity','Intensity (%)',over.get('crt_intensity',limits[0]),'number',min=limits[1],max=limits[2],step=1,required=true) }}
           </div>

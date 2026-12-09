@@ -351,7 +351,7 @@ class DisplayWindow(QMainWindow):
         if card_visible:
             self.spotify_card.setGeometry(rect)
             self.spotify_card.raise_()
-        self.crt_scanlines.place(self._crt_overlay_bounds())
+        self._place_crt_scanlines()
         if card_visible:
             self._position_spotify_progress_bar(rect, margin)
             if hasattr(self, 'overlay_config') and self.clock_label.isVisible():
@@ -388,6 +388,12 @@ class DisplayWindow(QMainWindow):
                 or self.current_video_proc or self.external_browser_proc):
             return None
         return self.presentation_rect()
+
+    def _place_crt_scanlines(self):
+        timed = any(overlay.active_effect == "scanlines" for overlay in self.crt_overlays)
+        self.crt_scanlines.place(self._crt_overlay_bounds(), timed=timed)
+        if self.crt_scanlines.isVisible():
+            self.clock_label.raise_()
 
     def _crt_picture_layers(self):
         if self.current_mode not in ("random_image", "mixed", "specific_image", "spotify"):
@@ -2238,16 +2244,17 @@ class DisplayWindow(QMainWindow):
 
         intensity = bounded_int(settings.get("crt_intensity"), *CRT_OVERLAY_LIMITS["crt_intensity"])
         timers = crt_timer_settings(settings)
+        self.crt_scanlines.apply_settings(settings, intensity)
         while len(self.crt_overlays) > len(timers):
             overlay = self.crt_overlays.pop()
             overlay.stop()
             overlay.deleteLater()
         while len(self.crt_overlays) < len(timers):
             self.crt_overlays.append(CRTOverlay(self.main_widget, self._crt_overlay_bounds,
-                                                self._crt_picture_layers, self.clock_label))
+                                                self._crt_picture_layers, self.clock_label,
+                                                self._place_crt_scanlines))
         for overlay, timer in zip(self.crt_overlays, timers):
             overlay.apply_settings(timer, intensity)
-        self.crt_scanlines.apply_settings(settings, intensity)
 
     def apply_overlay_settings(self, cfg):
         display = cfg.get('displays', {}).get(self.disp_name, {})
