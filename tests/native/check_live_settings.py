@@ -74,6 +74,9 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     assert apply(cfg, ['fixture'], kind='overlay')
     assert line.timer.isActive() and 15_000 <= line.timer.interval() <= 35_000
     line._step()
+    assert not line.isVisible()
+    line.started_at -= .25
+    line._step()
     assert line.isVisible() and line.height() <= 12
     assert line.width() == window.presentation_rect().width()
     assert line.timer.interval() == 40
@@ -104,6 +107,15 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     cfg['displays']['fixture']['overlay']['crt_distortion'] = True
     assert apply(cfg, ['fixture'], kind='overlay')
     line._step()
+    picture = window.presentation_rect()
+    assert not line.isVisible() and line.band_rect.top() > picture.bottom()
+    duration = line.SWEEP_SECONDS * (picture.height() + line.band_rect.height()) / picture.height()
+    line.started_at = time.monotonic() - duration * .10
+    line._step()
+    assert 0 < line.height() < line.band_rect.height()
+    assert line.geometry().bottom() == picture.bottom()
+    line.started_at = time.monotonic() - duration * .50
+    line._step()
     assert line.isVisible() and not line.draw_line and line.layers
     assert line.height() > 2 * line.line_height
     center = line.width() // 2
@@ -124,6 +136,13 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     assert line.draw_line and line.layers
     y = (line.height() - line.line_height) // 2
     assert line.grab().toImage().pixelColor(right, y).blue() > 200
+    line.started_at = time.monotonic() - duration * .90
+    line._step()
+    assert 0 < line.height() < line.band_rect.height()
+    assert line.geometry().top() == picture.top()
+    line.started_at = time.monotonic() - duration - .01
+    line._step()
+    assert not line.isVisible() and line.started_at is None
     for mode in ('random_image','videos','web_page','spotify'):
         window.current_mode=mode
         if mode=='spotify':

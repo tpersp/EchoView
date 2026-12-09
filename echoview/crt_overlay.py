@@ -4,7 +4,7 @@ from math import sin, tau
 import random
 import time
 
-from PySide6.QtCore import Qt, QPoint, QTimer
+from PySide6.QtCore import Qt, QPoint, QRect, QTimer
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 
@@ -27,6 +27,7 @@ class CRTOverlay(QWidget):
         self.draw_line = False
         self.distort_picture = False
         self.line_height = 0
+        self.band_rect = QRect()
         self.interval_seconds = CRT_OVERLAY_LIMITS["crt_interval_seconds"][0]
         self.intensity = CRT_OVERLAY_LIMITS["crt_intensity"][0]
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
@@ -74,11 +75,6 @@ class CRTOverlay(QWidget):
         if self.started_at is None:
             self.started_at = now
             self.raise_()
-        progress = (now - self.started_at) / self.SWEEP_SECONDS
-        if progress >= 1:
-            self._wait()
-            return
-
         layers = self.picture_layers() if self.distort_picture else ()
         if not (self.draw_line or layers):
             self._wait()
@@ -88,27 +84,45 @@ class CRTOverlay(QWidget):
         self.layers = layers
         self.line_height = min(rect.height(), max(4, min(12, rect.height() // 90)))
         height = min(rect.height(), max(24, min(112, rect.height() // 9))) if layers else self.line_height
-        y = rect.y() + round((1 - progress) * (rect.height() - height))
-        self.setGeometry(rect.x(), y, rect.width(), height)
-        self.show()
-        self.update()
+        travel = rect.height() + height
+        duration = self.SWEEP_SECONDS * travel / rect.height()
+        progress = (now - self.started_at) / duration
+        if progress >= 1:
+            self._wait()
+            return
+
+        # Ease in and out while moving the whole band through the picture.
+        eased = progress * progress * (3 - 2 * progress)
+        y = rect.y() + rect.height() - round(eased * travel)
+        self.band_rect = QRect(rect.x(), y, rect.width(), height)
+        visible = self.band_rect.intersected(rect)
+        if visible.isEmpty():
+            self.hide()
+        else:
+            self.setGeometry(visible)
+            self.show()
+            self.update()
         self.timer.start(self.FRAME_MS)
 
     def paintEvent(self, event):
         painter = QPainter(self)
+        # Keep the distortion and line positioned in the full band even
+        # while the widget only covers the part still inside the picture.
+        painter.translate(self.band_rect.topLeft() - self.pos())
         strength = self.intensity / 100
         if self.layers:
             self._paint_distortion(painter, strength)
         if self.draw_line:
-            y = (self.height() - self.line_height) // 2
+            y = (self.band_rect.height() - self.line_height) // 2
             painter.fillRect(0, y, self.width(), self.line_height, QColor(0, 0, 0, round(165 * strength)))
             painter.fillRect(0, y, self.width(), 1, QColor(255, 255, 255, round(255 * strength)))
             painter.fillRect(0, y + 1, self.width(), 1, QColor(255, 255, 255, round(135 * strength)))
         painter.end()
 
     def _paint_distortion(self, painter, strength):
-        painter.fillRect(self.rect(), Qt.black)
-        origin = self.pos()
+        height = self.band_rect.height()
+        painter.fillRect(0, 0, self.width(), height, Qt.black)
+        origin = self.band_rect.topLeft()
         for position, pixmap in self.layers:
             painter.drawPixmap(position - origin, pixmap)
 
@@ -121,8 +135,8 @@ class CRTOverlay(QWidget):
             shift = round(displacement * offset)
             if not shift:
                 continue
-            start = index * self.height() // slice_count
-            end = (index + 1) * self.height() // slice_count
+            start = index * height // slice_count
+            end = (index + 1) * height // slice_count
             x = max(0, shift)
             width = self.width() - abs(shift)
             painter.setClipRect(x, start, width, end - start)
