@@ -60,12 +60,15 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     assert window.last_displayed_path==before
     # Clock updates apply independently of media mode and Spotify presentation.
     gif=Path(directory)/'playing.gif'
-    Image.new('RGB',(32,32),'red').save(gif,save_all=True,append_images=[Image.new('RGB',(32,32),'blue')],duration=100,loop=0)
+    frames = [Image.new('RGB', (128, 128), color) for color in ('red', 'green')]
+    for frame in frames:
+        frame.paste('blue', (64, 0, 128, 128))
+    frames[0].save(gif, save_all=True, append_images=frames[1:], duration=100, loop=0)
     from PySide6.QtGui import QMovie
     movie=QMovie(str(gif)); window.current_movie=movie
     window.foreground_label.setMovie(movie); movie.start()
     window.current_mode = 'random_image'
-    line = window.crt_rolling_line
+    line = window.crt_overlay
     assert not line.timer.isActive() and not line.isVisible()
     cfg['displays']['fixture']['overlay'] = {'crt_rolling_line': True}
     assert apply(cfg, ['fixture'], kind='overlay')
@@ -91,6 +94,27 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     assert apply(cfg, ['fixture'], kind='overlay')
     assert not line.timer.isActive() and not line.isVisible()
     assert window.current_movie is movie and movie.state() == QMovie.Running
+
+    movie.setScaledSize(window.foreground_label.size())
+    deadline = time.monotonic() + 2
+    while movie.currentPixmap().width() != window.foreground_label.width():
+        assert time.monotonic() < deadline
+        app.processEvents()
+        time.sleep(.01)
+    cfg['displays']['fixture']['overlay']['crt_distortion'] = True
+    assert apply(cfg, ['fixture'], kind='overlay')
+    line._step()
+    assert line.isVisible() and not line.draw_line and line.layers
+    x = line.width() // 2 + max(3, line.width() // 100)
+    y = line.height() * 5 // 12
+    assert movie.currentImage().pixelColor(x, 0).blue() > 200
+    assert line.grab().toImage().pixelColor(x, y).blue() < 50
+    assert movie.state() == QMovie.Running
+    cfg['displays']['fixture']['overlay']['crt_rolling_line'] = True
+    assert apply(cfg, ['fixture'], kind='overlay')
+    assert line.draw_line and line.layers
+    y = (line.height() - line.line_height) // 2
+    assert line.grab().toImage().pixelColor(x, y).blue() > 200
     for mode in ('random_image','videos','web_page','spotify'):
         window.current_mode=mode
         if mode=='spotify':
@@ -150,6 +174,6 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     assert not apply(cfg,['fixture'],kind='unknown')
     movie.stop(); window.current_movie=None; window.foreground_label.setMovie(None)
     window.close(); app.processEvents()
-    print('Native CRT overlay passed: timed sweeps, bounded strip, live toggle and uninterrupted GIF.')
+    print('Native CRT overlay passed: separate and combined effects, shifted picture pixels, live settings and uninterrupted GIF.')
     print('Native clock live apply passed across images/video/web/Spotify: enable, disable, size, contrast, color, stable window and unchanged media/timers.')
     print('Native live apply passed: same window/timeline/artwork/poll timer, layout/progress changes, stale request rejection and paused fallback preservation.')

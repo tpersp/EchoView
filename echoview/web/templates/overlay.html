@@ -37,6 +37,8 @@
         <div class="form-actions">
           <input type="hidden" name="{{ pre }}crt_rolling_line_present" value="1">
           {{ f.toggle(pre ~ 'crt_rolling_line','CRT rolling line',over.crt_rolling_line|default(false),value='on') }}
+          <input type="hidden" name="{{ pre }}crt_distortion_present" value="1">
+          {{ f.toggle(pre ~ 'crt_distortion','CRT distortion',over.crt_distortion|default(false),value='on') }}
         </div>
         <div class="fields-grid">
           {% for key, label in [('crt_intensity','Intensity (%)'), ('crt_interval_seconds','Average pause (seconds)')] %}

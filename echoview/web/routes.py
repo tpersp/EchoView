@@ -942,10 +942,11 @@ def overlay_config():
                 blink = f'{monitor}_clock_blink_separators' in request.form
                 if 'clock_blink_separators' in old_overlay or blink:
                     new_overlay['clock_blink_separators'] = blink
-            if f'{monitor}_crt_rolling_line_present' in request.form:
-                rolling_line = f'{monitor}_crt_rolling_line' in request.form
-                if 'crt_rolling_line' in old_overlay or rolling_line:
-                    new_overlay['crt_rolling_line'] = rolling_line
+            for key in ('crt_rolling_line', 'crt_distortion'):
+                if f'{monitor}_{key}_present' in request.form:
+                    enabled = f'{monitor}_{key}' in request.form
+                    if key in old_overlay or enabled:
+                        new_overlay[key] = enabled
             for key, label in (('crt_intensity', 'CRT intensity'),
                                ('crt_interval_seconds', 'CRT interval')):
                 raw = request.form.get(f'{monitor}_{key}')

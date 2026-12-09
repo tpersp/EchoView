@@ -267,8 +267,9 @@ class DisplayWindow(QMainWindow):
         self.hls_player.playbackStateChanged.connect(self._on_hls_state)
         self.hls_video_widget.videoSink().videoSizeChanged.connect(self.setup_layout)
 
-        from echoview.crt_overlay import CRTRollingLine
-        self.crt_rolling_line = CRTRollingLine(self.main_widget, self._crt_overlay_bounds)
+        from echoview.crt_overlay import CRTOverlay
+        self.crt_overlay = CRTOverlay(self.main_widget, self._crt_overlay_bounds,
+                                      self._crt_picture_layers, self.clock_label)
 
         # Timers
         self.slideshow_timer = QTimer(self)
@@ -383,6 +384,28 @@ class DisplayWindow(QMainWindow):
                 or self.current_video_proc or self.external_browser_proc):
             return None
         return self.presentation_rect()
+
+    def _crt_picture_layers(self):
+        if self.current_mode not in ("random_image", "mixed", "specific_image", "spotify"):
+            return ()
+        if self.current_mode == "spotify" and self.spotify_info:
+            return ()
+        from PySide6.QtWidgets import QStyle
+
+        foreground = self.foreground_label.pixmap()
+        if self.current_movie and not self.handling_gif_frames:
+            foreground = self.current_movie.currentPixmap()
+        if foreground is None or foreground.isNull() or not self.foreground_label.isVisible():
+            return ()
+
+        layers = []
+        for label, pixmap in ((self.bg_label, self.bg_label.pixmap()),
+                              (self.foreground_label, foreground)):
+            if pixmap is not None and not pixmap.isNull() and label.isVisible():
+                aligned = QStyle.alignedRect(label.layoutDirection(), label.alignment(),
+                                             pixmap.deviceIndependentSize().toSize(), label.contentsRect())
+                layers.append((label.pos() + aligned.topLeft(), pixmap))
+        return layers
 
     def _correct_label_font(self, label, requested, rect):
         font = QFont(label.font())
@@ -1132,7 +1155,7 @@ class DisplayWindow(QMainWindow):
         self.spotify_fetch_id += 1
         self.slideshow_timer.stop()
         self.media_refresh_timer.stop()
-        self.crt_rolling_line.stop()
+        self.crt_overlay.stop()
         self.schedule_timer.stop()
         self.spotify_progress_timer.stop()
         self._stop_external_browser()
@@ -1145,7 +1168,7 @@ class DisplayWindow(QMainWindow):
 
     @Slot()
     def reload_settings(self, cfg=None):
-        self.crt_rolling_line.stop()
+        self.crt_overlay.stop()
         self.media_refresh_generation += 1
         self.media_refresh_pending = None
         self.media_refresh_aspects = {}
@@ -2191,7 +2214,7 @@ class DisplayWindow(QMainWindow):
 
     def _set_overlay(self, settings):
         self.overlay_config = dict(settings)
-        self.crt_rolling_line.apply_settings(settings)
+        self.crt_overlay.apply_settings(settings)
         self.clock_label.useDifference = bool(settings.get('auto_negative_font', False))
         color = settings.get('font_color', '#FFFFFF')
         self.clock_label.setStyleSheet('background: transparent;' if self.clock_label.useDifference else
