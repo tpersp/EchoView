@@ -1113,7 +1113,7 @@ def index():
                         return 'Jitter range must be a whole number from 0 to 86400 seconds.', 400
                     dcfg["image_jitter_seconds"] = jitter_seconds
                 jitter_enabled = request.form.get(pre + "image_jitter_enabled")
-                if jitter_enabled is not None:
+                if request.form.get(pre + "image_jitter_present") or jitter_enabled is not None:
                     dcfg["image_jitter_enabled"] = jitter_enabled == "yes"
                 try:
                     new_rotate = int(rotate_str)

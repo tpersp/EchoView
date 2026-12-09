@@ -32,8 +32,11 @@
         <div id="{{ pre }}random_section" class="mode-section"><div class="fields-grid">
           {{ f.input(pre ~ 'image_interval','Image interval (seconds)',dcfg.image_interval,'number',min=1,max=86400) }}
           <div id="{{ pre }}manual_image_shuffle">{{ f.select(pre ~ 'shuffle_mode','Playback order','yes' if dcfg.shuffle_mode else 'no',[('no','In order'),('yes','Shuffle')]) }}</div>
-          {{ f.select(pre ~ 'image_jitter_enabled','Timing jitter','yes' if dcfg.image_jitter_enabled else 'no',[('no','Off'),('yes','On')]) }}
-          {{ f.input(pre ~ 'image_jitter_seconds','Jitter range (± seconds)',dcfg.image_jitter_seconds|default(3),'number',min=0,max=86400,step=1,help='The range narrows if needed to keep every interval at least one second.') }}
+          <div class="fields-grid full-width">
+            <input type="hidden" name="{{ pre }}image_jitter_present" value="1">
+            {{ f.toggle(pre ~ 'image_jitter_enabled','Timing jitter',dcfg.image_jitter_enabled|default(false),value='yes') }}
+            {{ f.input(pre ~ 'image_jitter_seconds','Jitter range (± seconds)',dcfg.image_jitter_seconds|default(3),'number',min=0,max=86400,step=1) }}
+          </div>
         </div></div>
         <div id="{{ pre }}category_section" class="mode-section"><label class="field"><span class="field-label">Media folder</span><select name="{{ pre }}image_category">
           <option value=""{% if not dcfg.image_category %} selected{% endif %}>Root folder</option>

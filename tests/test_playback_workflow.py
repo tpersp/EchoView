@@ -286,6 +286,7 @@ def test_bad_schedule_on_second_display_does_not_mutate_first(workflow):
 def test_image_jitter_saves_per_display_and_survives_presets(workflow):
     client, cfg, saves, restarts, root = workflow
     form = {'action': 'update_displays', 'HDMI-1_mode': 'random_image',
+            'HDMI-1_image_jitter_present': '1',
             'HDMI-1_image_jitter_enabled': 'yes', 'HDMI-1_image_jitter_seconds': '4'}
     assert client.post('/', data=form).status_code == 302
     assert cfg['displays']['HDMI-1']['image_jitter_enabled'] is True
@@ -297,7 +298,8 @@ def test_image_jitter_saves_per_display_and_survives_presets(workflow):
     assert client.post('/', data=form).status_code == 400
     assert cfg['displays']['HDMI-1']['image_jitter_seconds'] == 4
 
-    form.update({'HDMI-1_image_jitter_enabled': 'no', 'HDMI-1_image_jitter_seconds': '0'})
+    del form['HDMI-1_image_jitter_enabled']
+    form['HDMI-1_image_jitter_seconds'] = '0'
     assert client.post('/', data=form).status_code == 302
     assert cfg['displays']['HDMI-1']['image_jitter_enabled'] is False
     restored = presets.restore(cfg, preset)['displays']['HDMI-1']
