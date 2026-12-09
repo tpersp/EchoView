@@ -942,6 +942,10 @@ def overlay_config():
                 blink = f'{monitor}_clock_blink_separators' in request.form
                 if 'clock_blink_separators' in old_overlay or blink:
                     new_overlay['clock_blink_separators'] = blink
+            if f'{monitor}_crt_rolling_line_present' in request.form:
+                rolling_line = f'{monitor}_crt_rolling_line' in request.form
+                if 'crt_rolling_line' in old_overlay or rolling_line:
+                    new_overlay['crt_rolling_line'] = rolling_line
             if new_overlay['clock_position'] not in positions:
                 return 'Choose a valid clock position.', 400
             if new_overlay != old_overlay:

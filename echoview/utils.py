@@ -169,6 +169,7 @@ def init_config():
             "overlay": {
                 "overlay_enabled": True,       # Changed from False so overlay is always on
                 "clock_enabled": False,        # Off by default
+                "crt_rolling_line": False,
                 "background_enabled": False,   # Off by default
                 "font_color": "#FFFFFF",
                 "bg_color": "#000000",

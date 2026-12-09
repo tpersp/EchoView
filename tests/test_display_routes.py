@@ -306,17 +306,26 @@ def test_invalid_clock_format_preserves_config(controller):
     assert not saved and cfg==before
 
 
-def test_clock_blink_toggle_live_and_cached_form_preserves_it(controller,monkeypatch):
+@pytest.mark.parametrize(('field', 'marker'), [
+    ('clock_blink_separators', 'clock_blink_present'),
+    ('crt_rolling_line', 'crt_rolling_line_present'),
+])
+def test_overlay_toggle_applies_live_and_cached_form_preserves_it(controller, monkeypatch, field, marker):
     client,cfg,found,saved,applied=controller
-    monkeypatch.setattr(routes,'apply_live_settings',lambda *a,**k:True)
-    data=overlay_form(cfg);data.update({'Composite-1_clock_blink_present':'1','Composite-1_clock_blink_separators':'on'})
+    cfg['overlay'] = {'clock_enabled': False, 'clock_font_size': 26, 'font_color': '#FFFFFF',
+                      'auto_negative_font': False, 'clock_position': 'bottom-center'}
+    calls = []
+    monkeypatch.setattr(routes, 'apply_live_settings', lambda cfg, names, kind: calls.append((names, kind)) or True)
+    data = overlay_form(cfg)
+    data.update({f'Composite-1_{marker}': '1', f'Composite-1_{field}': 'on'})
     assert client.post('/overlay_config',data=data).status_code==302
-    assert saved[-1]['displays']['Composite-1']['overlay']['clock_blink_separators'] is True
+    assert calls[-1] == (['Composite-1'], 'overlay')
+    assert saved[-1]['displays']['Composite-1']['overlay'][field] is True
     cfg['displays']['Composite-1']['overlay']=saved[-1]['displays']['Composite-1']['overlay']
     assert client.post('/overlay_config',data=overlay_form(cfg)).status_code==302
     # A cached form does not turn the feature off.
-    assert saved[-1]['displays']['Composite-1']['overlay']['clock_blink_separators'] is True
-    assert cfg['displays']['Composite-1']['overlay']['clock_blink_separators'] is True
-    del data['Composite-1_clock_blink_separators']
+    assert saved[-1]['displays']['Composite-1']['overlay'][field] is True
+    assert cfg['displays']['Composite-1']['overlay'][field] is True
+    del data[f'Composite-1_{field}']
     assert client.post('/overlay_config',data=data).status_code==302
-    assert saved[-1]['displays']['Composite-1']['overlay']['clock_blink_separators'] is False
+    assert saved[-1]['displays']['Composite-1']['overlay'][field] is False

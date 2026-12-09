@@ -267,6 +267,9 @@ class DisplayWindow(QMainWindow):
         self.hls_player.playbackStateChanged.connect(self._on_hls_state)
         self.hls_video_widget.videoSink().videoSizeChanged.connect(self.setup_layout)
 
+        from echoview.crt_overlay import CRTRollingLine
+        self.crt_rolling_line = CRTRollingLine(self.main_widget, self._crt_overlay_bounds)
+
         # Timers
         self.slideshow_timer = QTimer(self)
         self.slideshow_timer.timeout.connect(self.next_image)
@@ -374,6 +377,12 @@ class DisplayWindow(QMainWindow):
         rect = self.main_widget.rect()
         x, y, width, height = safe_bounds(rect.width(), rect.height(), self.disp_cfg.get("safe_area", {}))
         return QRect(x, y, width, height)
+
+    def _crt_overlay_bounds(self):
+        if (not self.isVisible() or self.current_mode in ("videos", "calibration", "schedule_empty")
+                or self.current_video_proc or self.external_browser_proc):
+            return None
+        return self.presentation_rect()
 
     def _correct_label_font(self, label, requested, rect):
         font = QFont(label.font())
@@ -1123,6 +1132,7 @@ class DisplayWindow(QMainWindow):
         self.spotify_fetch_id += 1
         self.slideshow_timer.stop()
         self.media_refresh_timer.stop()
+        self.crt_rolling_line.stop()
         self.schedule_timer.stop()
         self.spotify_progress_timer.stop()
         self._stop_external_browser()
@@ -1135,6 +1145,7 @@ class DisplayWindow(QMainWindow):
 
     @Slot()
     def reload_settings(self, cfg=None):
+        self.crt_rolling_line.stop()
         self.media_refresh_generation += 1
         self.media_refresh_pending = None
         self.media_refresh_aspects = {}
@@ -2180,6 +2191,7 @@ class DisplayWindow(QMainWindow):
 
     def _set_overlay(self, settings):
         self.overlay_config = dict(settings)
+        self.crt_rolling_line.set_enabled(bool(settings.get("crt_rolling_line", False)))
         self.clock_label.useDifference = bool(settings.get('auto_negative_font', False))
         color = settings.get('font_color', '#FFFFFF')
         self.clock_label.setStyleSheet('background: transparent;' if self.clock_label.useDifference else

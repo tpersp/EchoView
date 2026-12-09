@@ -64,6 +64,27 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     from PySide6.QtGui import QMovie
     movie=QMovie(str(gif)); window.current_movie=movie
     window.foreground_label.setMovie(movie); movie.start()
+    window.current_mode = 'random_image'
+    line = window.crt_rolling_line
+    assert not line.timer.isActive() and not line.isVisible()
+    cfg['displays']['fixture']['overlay'] = {'crt_rolling_line': True}
+    assert apply(cfg, ['fixture'], kind='overlay')
+    assert line.timer.isActive() and 15_000 <= line.timer.interval() <= 35_000
+    line._step()
+    assert line.isVisible() and line.height() <= 12
+    assert line.width() == window.presentation_rect().width()
+    assert line.timer.interval() == 40
+    previous_y = line.y()
+    line.started_at -= .5
+    line._step()
+    assert line.y() < previous_y
+    line.started_at -= line.SWEEP_SECONDS
+    line._step()
+    assert not line.isVisible() and 15_000 <= line.timer.interval() <= 35_000
+    cfg['displays']['fixture']['overlay']['crt_rolling_line'] = False
+    assert apply(cfg, ['fixture'], kind='overlay')
+    assert not line.timer.isActive() and not line.isVisible()
+    assert window.current_movie is movie and movie.state() == QMovie.Running
     for mode in ('random_image','videos','web_page','spotify'):
         window.current_mode=mode
         if mode=='spotify':
@@ -123,5 +144,6 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     assert not apply(cfg,['fixture'],kind='unknown')
     movie.stop(); window.current_movie=None; window.foreground_label.setMovie(None)
     window.close(); app.processEvents()
+    print('Native CRT overlay passed: timed sweeps, bounded strip, live toggle and uninterrupted GIF.')
     print('Native clock live apply passed across images/video/web/Spotify: enable, disable, size, contrast, color, stable window and unchanged media/timers.')
     print('Native live apply passed: same window/timeline/artwork/poll timer, layout/progress changes, stale request rejection and paused fallback preservation.')

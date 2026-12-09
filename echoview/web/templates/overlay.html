@@ -34,6 +34,10 @@
           </div>
           <div class="section-heading"><small data-preview-status role="status">Connecting…</small><small>Device time · {{ overlay_clock.zone }}</small></div>
         </div>
+        <div class="form-actions">
+          <input type="hidden" name="{{ pre }}crt_rolling_line_present" value="1">
+          {{ f.toggle(pre ~ 'crt_rolling_line','CRT rolling line',over.crt_rolling_line|default(false),value='on') }}
+        </div>
       </section>
       {% endfor %}
     </div>
