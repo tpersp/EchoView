@@ -36,7 +36,21 @@
           <div class="section-heading"><small data-preview-status role="status">Connecting…</small><small>Device time · {{ overlay_clock.zone }}</small></div>
         </div>
         <section class="crt-effects" data-crt-timers data-timer-limit="{{ crt_max_timers }}">
-          <div class="section-heading"><h3>CRT effects</h3></div>
+          <div class="section-heading">
+            <h3>CRT effects</h3>
+            <button type="button" class="quiet" data-crt-preview-toggle aria-expanded="false" aria-controls="{{ pre }}crt-preview" hidden>Preview effects</button>
+          </div>
+          <div class="crt-preview" id="{{ pre }}crt-preview" data-crt-preview hidden>
+            <canvas width="320" height="180" role="img" aria-label="CRT effect on a sample picture">CRT effect preview</canvas>
+            <div class="crt-preview-controls">
+              <select aria-label="Effect to preview">
+                {% for key, label in crt_effects.items() %}
+                  <option value="{{ key }}"{% if key == 'crt_distortion' %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <button type="button" class="quiet" data-crt-preview-replay>Replay</button>
+            </div>
+          </div>
           <div class="fields-grid">
             <input type="hidden" name="{{ pre }}crt_scanlines_present" value="1">
             {{ f.toggle(pre ~ 'crt_scanlines','Always-on scanlines',over.crt_scanlines|default(false),value='on') }}
@@ -66,6 +80,7 @@
 {% block extra_scripts %}
 <script src="{{ url_for('static', filename='overlay_preview.js') }}"></script>
 <script src="{{ url_for('static', filename='crt_timers.js') }}"></script>
+<script src="{{ url_for('static', filename='crt_preview.js') }}"></script>
 <script>
   document.getElementById('overlay-settings-form').addEventListener('submit', event => {
     const button = event.target.querySelector('button[type="submit"]');

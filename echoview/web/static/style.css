@@ -396,6 +396,9 @@ form .schedule-folder-chip button { flex: 0 0 auto; border: 0; background: trans
 .overlay-clock-fields { margin-top: 22px; }
 .overlay-preview, .crt-effects { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border-muted); }
 .crt-effects .fields-grid { margin-top: 12px; }
+.crt-preview { max-width: 22rem; }
+.crt-preview canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--input-border); border-radius: 8px; }
+.crt-preview-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 8px; }
 .crt-timer { margin: 14px 0; padding: 12px; border: 1px solid var(--border-muted); border-radius: 8px; }
 .crt-timer legend { float: none; width: auto; margin: 0; padding: 0 5px; font-size: 13px; font-weight: 600; }
 .crt-timer > .field { max-width: 13rem; margin-bottom: 6px; }
