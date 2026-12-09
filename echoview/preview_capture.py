@@ -27,6 +27,7 @@ def capture_background(window):
         painter = QPainter(image)
         try:
             painter.scale(image.width()/width, image.height()/height)
+            crt_layers = (window.crt_scanlines, *window.crt_overlays)
             # Qt's children list follows stacking order. Render everything except
             # the clock, so unsaved browser edits never show a second baked clock.
             for child in window.main_widget.children():
@@ -41,7 +42,12 @@ def capture_background(window):
                             raise ValueError('Video frame unavailable')
                         painter.drawImage(child.rect(), frame)
                     else:
-                        child.render(painter, QPoint(), QRegion(), QWidget.DrawWindowBackground | QWidget.DrawChildren)
+                        flags = QWidget.DrawChildren
+                        # The CRT widgets paint translucently over the prepared
+                        # picture. Forcing their palette background covers it.
+                        if child not in crt_layers:
+                            flags |= QWidget.DrawWindowBackground
+                        child.render(painter, QPoint(), QRegion(), flags)
                 finally:
                     painter.restore()
         finally:

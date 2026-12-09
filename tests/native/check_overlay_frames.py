@@ -54,6 +54,23 @@ with tempfile.TemporaryDirectory(prefix='echoview-frame-check-') as directory:
     source.unlink()
     assert capture_background(window) == after
 
+    # Scanlines are a translucent layer over the cached picture.
+    clock_overlay = dict(window.overlay_config)
+    window.current_mode = 'random_image'
+    window._set_overlay({**clock_overlay, 'crt_scanlines': True})
+    window.setup_layout()
+    app.processEvents()
+    assert window.crt_scanlines.isVisible()
+    width, height, rgba = capture_background(window)
+    striped = Image.frombytes('RGBA', (width, height), rgba)
+    red_rows = [striped.getpixel((width // 4, y))[0] for y in range(height // 4, height // 2)]
+    blue_rows = [striped.getpixel((width * 3 // 4, y))[2] for y in range(height // 4, height // 2)]
+    assert max(red_rows) == 219 and 0 < min(red_rows) < 200, (min(red_rows), max(red_rows))
+    assert max(blue_rows) == 208 and 0 < min(blue_rows) < 190, (min(blue_rows), max(blue_rows))
+    assert clock_state == (window.clock_label.isVisible(), window.clock_label.text(), window.clock_label.geometry())
+    window._set_overlay(clock_overlay)
+    window.setup_layout()
+
     # An actual QVideoSink frame is rendered rather than QVideoWidget's black
     # placeholder. This does not start a player or open a video file.
     window.foreground_label.hide()
