@@ -1371,7 +1371,10 @@ class DisplayWindow(QMainWindow):
         with self.cache_lock:
             if generation == self.cache_generation and data["bytes"]:
                 self.image_cache[fullpath] = data
-                self.cache_bytes = trim_image_cache(self.image_cache, self.cache_capacity, self.cache_budget)
+                self.cache_bytes = trim_image_cache(
+                    self.image_cache, self.cache_capacity, self.cache_budget,
+                    self.resource_options.get("gif_cache_budget"),
+                )
         return data
 
     def prefetch_next_image(self, paths=None, index=None):

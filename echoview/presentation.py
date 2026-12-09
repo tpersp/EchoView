@@ -63,9 +63,10 @@ def resource_settings(profile, cfg):
         "blur_radius": 0 if low else bounded_int(gui.get("background_blur_radius", 0), 0, 0, 100),
         "cache_capacity": min(4 if low else 8 if lite else 100, bounded_int(cfg.get("cache_capacity", 15), 15, 0, 100)),
         "cache_budget": (32 if low else 64 if lite else 128) * 1024 * 1024,
+        "gif_cache_budget": 8 * 1024 * 1024 if lite else None,
         "decode_pixels": 1280 * 720 if low else 1920 * 1080 if lite else 16 * 1024 * 1024,
         "decode_side": 1920 if low or lite else 8192,
-        "preload_count": 0 if low or lite else bounded_int(cfg.get("preload_count", 1), 1, 0, 2),
+        "preload_count": 0 if low else bounded_int(cfg.get("preload_count", 1), 1, 0, 1 if lite else 2),
         "progress_interval": 500 if low else 50,
     }
 
@@ -77,7 +78,20 @@ def decode_size(width, height, policy):
     return max(1, int(width * factor)), max(1, int(height * factor))
 
 
-def trim_image_cache(cache, capacity, budget):
+def trim_image_cache(cache, capacity, budget, gif_budget=None):
+    if gif_budget is not None:
+        encoded = [(key, entry["encoded"].size()) for key, entry in cache.items()
+                   if entry.get("encoded") is not None]
+        for key, size in encoded:
+            if size > gif_budget:
+                del cache[key]
+        encoded = [(key, size) for key, size in encoded if size <= gif_budget]
+        gif_bytes = sum(size for _, size in encoded)
+        for key, size in encoded:
+            if gif_bytes <= gif_budget:
+                break
+            del cache[key]
+            gif_bytes -= size
     total = sum(value.get("bytes", 0) for value in cache.values())
     while cache and (len(cache) > capacity or total > budget):
         _, value = cache.popitem(last=False)

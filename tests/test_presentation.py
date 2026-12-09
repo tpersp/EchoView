@@ -78,5 +78,17 @@ def test_standard_lite_keeps_blur_with_a_smaller_cache_and_decode_budget():
     assert lite["blur_radius"] == 20
     assert lite["cache_capacity"] == 8
     assert lite["cache_budget"] == 64 * 1024 * 1024
-    assert lite["preload_count"] == 0
+    assert lite["preload_count"] == 1
+    assert lite["gif_cache_budget"] == 8 * 1024 * 1024
     assert ui.decode_size(3840, 2160, lite) == (1920, 1080)
+
+
+
+def test_gif_budget_evicts_older_encoded_entries_before_stills():
+    from collections import OrderedDict
+    from types import SimpleNamespace
+    encoded = SimpleNamespace(size=lambda: 6)
+    cache = OrderedDict(still={"bytes": 4}, old={"bytes": 8, "encoded": encoded},
+                        upcoming={"bytes": 8, "encoded": encoded})
+    assert ui.trim_image_cache(cache, 8, 64, gif_budget=8) == 12
+    assert list(cache) == ["still", "upcoming"]

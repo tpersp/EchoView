@@ -358,6 +358,7 @@ def test_image_cache_byte_limit_and_profile_generation():
     dw.cache_generation = 0
     dw.cache_capacity = 4
     dw.cache_budget = 10
+    dw.resource_options = {}
     calls = []
     def load(path):
         calls.append(path)

@@ -22,7 +22,7 @@
       <header class="panel-header"><div class="panel-title-group"><span class="panel-icon"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i></span><div><h2>Device performance</h2></div></div></header>
       <form method="post"><input type="hidden" name="action" value="resource_profile">
         <label class="field"><span class="field-label">Resource profile (all displays)</span><select id="resource-profile" name="resource_profile"><option value="standard"{% if cfg.resource_profile|default('standard') == 'standard' %} selected{% endif %}>Standard</option><option value="standard_lite"{% if cfg.resource_profile == 'standard_lite' %} selected{% endif %}>Standard Lite</option><option value="pi3"{% if cfg.resource_profile == 'pi3' %} selected{% endif %}>Pi 3 low resource</option></select></label>
-        <details class="playback-options"><summary>Profile details</summary><p>Standard Lite keeps blur, limits decoded images and cache size, and disables preloading.</p><p>Pi 3 disables blur and preloading, and reduces image size, cache size and video decoder threads.</p></details>
+        <details class="playback-options"><summary>Profile details</summary><p>Standard Lite keeps blur, limits image and GIF caches, and preloads at most one item.</p><p>Pi 3 disables blur and preloading, and reduces image size, cache size and video decoder threads.</p></details>
         <div class="form-actions"><button type="submit">Save device performance</button></div>
       </form>
     </section>

@@ -12,10 +12,11 @@ from echoview.presentation import decode_size
 def read_image_data(path, policy):
     # This is encoded data, never a cache of all decoded animation frames.
     limit = min(32 * 1024 * 1024, policy['cache_budget'] // 4)
+    gif = path.lower().endswith('.gif')
     payload = None
     try:
         with open(path, 'rb') as source:
-            if os.fstat(source.fileno()).st_size <= limit:
+            if gif and os.fstat(source.fileno()).st_size <= limit:
                 value = source.read(limit + 1)
                 if len(value) <= limit:
                     payload = value
@@ -42,7 +43,6 @@ def read_image_data(path, policy):
             image = QImage(pixels, width, height, width * 4, QImage.Format_RGBA8888).copy()
     except (OSError, ValueError, Image.DecompressionBombError):
         pass  # Keep the existing null-image failure path.
-    gif = path.lower().endswith('.gif')
     encoded = QByteArray(payload) if gif and payload is not None and not image.isNull() else None
     return {'type': 'gif' if gif else 'static', 'path': path,
             'first_frame': image, 'image': image, 'encoded': encoded,
