@@ -171,16 +171,22 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
 
     cfg['displays']['fixture']['overlay'] = {'crt_signal_dropout': True, 'crt_scanlines': True}
     from PySide6.QtCore import QRect
-    probe = QRect(picture.x() + right, picture.y(), 1, 2)
+    probe = QRect(picture.x() + right, picture.y(), 1, max(5, round(picture.height() / 120)))
     original_rows = window.main_widget.grab(probe).toImage()
     assert apply(cfg, ['fixture'], kind='overlay')
     scanlines = window.crt_scanlines
     assert scanlines.isVisible() and scanlines.geometry() == picture
     tile = scanlines.tile.toImage()
-    assert tile.pixelColor(0, 0).alpha() > 0 and tile.pixelColor(0, 1).alpha() == 0
+    dark_rows = round(tile.height() / 3)
+    assert dark_rows >= 2 and tile.height() - dark_rows >= 3
     rendered_rows = window.main_widget.grab(probe).toImage()
-    assert rendered_rows.pixelColor(0, 0).blue() < original_rows.pixelColor(0, 0).blue()
-    assert rendered_rows.pixelColor(0, 1) == original_rows.pixelColor(0, 1)
+    for y in range(tile.height()):
+        before = original_rows.pixelColor(0, y)
+        after = rendered_rows.pixelColor(0, y)
+        if y < dark_rows:
+            assert tile.pixelColor(0, y).alpha() >= 90 and after.blue() < before.blue() * .72
+        else:
+            assert tile.pixelColor(0, y).alpha() == 0 and after == before
     texture = scanlines.tile.cacheKey()
     scanlines.place(picture)
     assert scanlines.tile.cacheKey() == texture

@@ -250,14 +250,16 @@ class CRTScanlines(QWidget):
         if not (self.enabled or timed) or bounds is None or bounds.isEmpty():
             self.hide()
             return
-        spacing = max(2, round(bounds.height() / 270))
+        # Leave several untouched rows between dark bands, even on smaller
+        # outputs where a one-pixel alternating pattern can blend together.
+        spacing = max(5, round(bounds.height() / 120))
         key = (spacing, self.intensity)
         if self.tile_key != key:
             self.tile_key = key
             self.tile = QPixmap(1, spacing)
             self.tile.fill(Qt.transparent)
             painter = QPainter(self.tile)
-            painter.fillRect(0, 0, 1, 1, QColor(0, 0, 0, round(self.intensity * .7)))
+            painter.fillRect(0, 0, 1, round(spacing / 3), QColor(0, 0, 0, round(self.intensity * 1.4)))
             painter.end()
             self.update()
         self.setGeometry(bounds)
