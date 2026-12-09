@@ -1,5 +1,6 @@
 """CRT line and picture distortion drawn in a narrow strip."""
 
+from math import sin, tau
 import random
 import time
 
@@ -8,6 +9,8 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 
 from echoview.presentation import CRT_OVERLAY_LIMITS, bounded_int
+
+DISTORTION_OFFSETS = tuple(sin(tau * index / 20) for index in range(21))
 
 
 class CRTOverlay(QWidget):
@@ -84,7 +87,7 @@ class CRTOverlay(QWidget):
             self.clock_label.raise_()
         self.layers = layers
         self.line_height = min(rect.height(), max(4, min(12, rect.height() // 90)))
-        height = min(rect.height(), max(16, min(48, rect.height() // 22))) if layers else self.line_height
+        height = min(rect.height(), max(24, min(112, rect.height() // 9))) if layers else self.line_height
         y = rect.y() + round((1 - progress) * (rect.height() - height))
         self.setGeometry(rect.x(), y, rect.width(), height)
         self.show()
@@ -105,16 +108,25 @@ class CRTOverlay(QWidget):
 
     def _paint_distortion(self, painter, strength):
         painter.fillRect(self.rect(), Qt.black)
-        displacement = max(1, round(self.width() * .025 * strength))
-        # Alternate horizontal offsets across a few scanline groups. The clip
-        # keeps each draw confined to its group, even for full-size pixmaps.
-        offsets = (.25, -.55, 1, -.8, .35, -.15)
         origin = self.pos()
-        for index, offset in enumerate(offsets):
-            start = index * self.height() // len(offsets)
-            end = (index + 1) * self.height() // len(offsets)
-            painter.setClipRect(0, start, self.width(), end - start)
-            shift = QPoint(round(displacement * offset), 0)
+        for position, pixmap in self.layers:
+            painter.drawPixmap(position - origin, pixmap)
+
+        # Bend in opposite directions around the center and return to the
+        # original picture at either end. Keep the edges filled with the
+        # original picture where a horizontal shift would expose a gap.
+        displacement = max(1, round(self.width() * .04 * strength))
+        slice_count = len(DISTORTION_OFFSETS)
+        for index, offset in enumerate(DISTORTION_OFFSETS):
+            shift = round(displacement * offset)
+            if not shift:
+                continue
+            start = index * self.height() // slice_count
+            end = (index + 1) * self.height() // slice_count
+            x = max(0, shift)
+            width = self.width() - abs(shift)
+            painter.setClipRect(x, start, width, end - start)
+            painter.fillRect(x, start, width, end - start, Qt.black)
             for position, pixmap in self.layers:
-                painter.drawPixmap(position - origin + shift, pixmap)
+                painter.drawPixmap(position - origin + QPoint(shift, 0), pixmap)
         painter.setClipping(False)

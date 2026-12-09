@@ -105,16 +105,25 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     assert apply(cfg, ['fixture'], kind='overlay')
     line._step()
     assert line.isVisible() and not line.draw_line and line.layers
-    x = line.width() // 2 + max(3, line.width() // 100)
-    y = line.height() * 5 // 12
-    assert movie.currentImage().pixelColor(x, 0).blue() > 200
-    assert line.grab().toImage().pixelColor(x, y).blue() < 50
+    assert line.height() > 2 * line.line_height
+    center = line.width() // 2
+    delta = max(3, line.width() // 100)
+    left, right = center - delta, center + delta
+    assert movie.currentImage().pixelColor(right, 0).blue() > 200
+    assert movie.currentImage().pixelColor(left, 0).blue() < 50
+    warped = line.grab().toImage()
+    assert warped.pixelColor(right, line.height() // 4).blue() < 50
+    assert warped.pixelColor(left, line.height() * 3 // 4).blue() > 200
+    for y in (0, line.height() // 2, line.height() - 1):
+        assert warped.pixelColor(right, y).blue() > 200
+        assert warped.pixelColor(left, y).blue() < 50
+    assert warped.pixelColor(line.width() - 1, line.height() * 3 // 4).blue() > 200
     assert movie.state() == QMovie.Running
     cfg['displays']['fixture']['overlay']['crt_rolling_line'] = True
     assert apply(cfg, ['fixture'], kind='overlay')
     assert line.draw_line and line.layers
     y = (line.height() - line.line_height) // 2
-    assert line.grab().toImage().pixelColor(x, y).blue() > 200
+    assert line.grab().toImage().pixelColor(right, y).blue() > 200
     for mode in ('random_image','videos','web_page','spotify'):
         window.current_mode=mode
         if mode=='spotify':
