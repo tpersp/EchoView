@@ -25,7 +25,7 @@ from echoview import scheduling
 from echoview.clock_overlay import format_clock, separators_visible
 from echoview.viewer_watchdog import ViewerWatchdog
 from echoview.image_preloader import ImagePreloader
-from echoview.playlist import reshuffle_cycle
+from echoview.playlist import image_delay_ms, reshuffle_cycle
 from echoview.video_rendering import scaling_flags, frame_rate_flags
 
 from echoview.browser import qt_flags, chromium_flags
@@ -1188,10 +1188,6 @@ class DisplayWindow(QMainWindow):
         self.current_mode = self.disp_cfg.get("mode", "random_image")
         if self.current_mode != "web_page":
             self._stop_external_browser()
-        interval_s = self.disp_cfg.get("image_interval", 60)
-        if self.current_mode == "spotify":
-            interval_s = 5
-
         # Reset cached lists and indexes before rebuilding state.
         self.image_list = []
         self.fallback_image_list = []
@@ -1230,8 +1226,7 @@ class DisplayWindow(QMainWindow):
         elif self.current_mode in ("videos", "calibration"):
             self.slideshow_timer.stop()
         else:
-            self.slideshow_timer.setInterval(interval_s * 1000)
-            self.slideshow_timer.start()
+            self.slideshow_timer.start(image_delay_ms(self.disp_cfg))
 
         # Ensure overlay elements are repositioned based on updated settings
         self.setup_layout()
@@ -1451,6 +1446,8 @@ class DisplayWindow(QMainWindow):
             reshuffle_cycle(self.image_list,new_path)
             self.index=-1
         self.prefetch_next_image()
+        if self.disp_cfg.get("image_jitter_enabled"):
+            self.slideshow_timer.start(image_delay_ms(self.disp_cfg))
         if self.overlay_config.get("auto_negative_font", False):
             self.clock_label.update()
 
@@ -2019,7 +2016,7 @@ class DisplayWindow(QMainWindow):
                         reshuffle_cycle(self.fallback_image_list,new_path)
                         self.fallback_index=-1
                     self.prefetch_next_image(self.fallback_image_list, self.fallback_index)
-                    self.spotify_fallback_due = time.monotonic() + max(1, int(self.disp_cfg.get("image_interval", 60)))
+                    self.spotify_fallback_due = time.monotonic() + image_delay_ms(self.disp_cfg) / 1000
                 self.spotify_info_label.setText("")
                 self.spotify_info_label.hide()
             else:

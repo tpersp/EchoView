@@ -108,6 +108,7 @@ def mode_choices(monitor):
 
 def default_display(name):
     return {"mode": "random_image", "fallback_mode": "random_image", "image_interval": 60,
+            "image_jitter_enabled": False, "image_jitter_seconds": 3,
             "image_category": "", "specific_image": "", "shuffle_mode": False,
             "mixed_folders": [], "rotate": 0, "aspect_filter": "any", "connector": name,
             "specific_video": "",

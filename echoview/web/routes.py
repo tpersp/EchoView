@@ -1103,6 +1103,18 @@ def index():
                     new_interval = dcfg["image_interval"]
                 if new_mode == 'scheduled' and not 1 <= new_interval <= 86400:
                     return 'Scheduled image interval must be between 1 and 86400 seconds.', 400
+                jitter_range = request.form.get(pre + "image_jitter_seconds")
+                if jitter_range is not None:
+                    try:
+                        jitter_seconds = int(jitter_range)
+                    except ValueError:
+                        jitter_seconds = -1
+                    if not 0 <= jitter_seconds <= 86400:
+                        return 'Jitter range must be a whole number from 0 to 86400 seconds.', 400
+                    dcfg["image_jitter_seconds"] = jitter_seconds
+                jitter_enabled = request.form.get(pre + "image_jitter_enabled")
+                if jitter_enabled is not None:
+                    dcfg["image_jitter_enabled"] = jitter_enabled == "yes"
                 try:
                     new_rotate = int(rotate_str)
                 except:

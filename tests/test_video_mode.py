@@ -299,6 +299,11 @@ def test_next_image_starts_from_first(monkeypatch):
     dw = DisplayWindow.__new__(DisplayWindow)
     dw.running = True
     dw.current_mode = "random_image"
+    dw.disp_cfg = {"image_interval": 15, "image_jitter_enabled": True, "image_jitter_seconds": 3}
+    delays = []
+    dw.slideshow_timer = types.SimpleNamespace(start=delays.append)
+    offsets = iter((-3000, 3000))
+    monkeypatch.setattr("echoview.playlist.random.randint", lambda low, high: next(offsets))
     dw.image_list = ["a.jpg", "b.jpg", "c.jpg"]
     dw.index = -1
     dw.image_cache = {}
@@ -319,6 +324,7 @@ def test_next_image_starts_from_first(monkeypatch):
     dw.next_image()
     assert recorded[-1] == "b.jpg"
     assert dw.index == 1
+    assert delays == [12000, 18000]
 
 
 def test_ignored_folder_not_loaded(monkeypatch, tmp_path):

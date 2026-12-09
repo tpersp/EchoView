@@ -283,6 +283,28 @@ def test_bad_schedule_on_second_display_does_not_mutate_first(workflow):
     assert response.status_code == 400 and cfg == before and not saves and not restarts
 
 
+def test_image_jitter_saves_per_display_and_survives_presets(workflow):
+    client, cfg, saves, restarts, root = workflow
+    form = {'action': 'update_displays', 'HDMI-1_mode': 'random_image',
+            'HDMI-1_image_jitter_enabled': 'yes', 'HDMI-1_image_jitter_seconds': '4'}
+    assert client.post('/', data=form).status_code == 302
+    assert cfg['displays']['HDMI-1']['image_jitter_enabled'] is True
+    assert cfg['displays']['HDMI-1']['image_jitter_seconds'] == 4
+    assert cfg['displays']['HDMI-2']['image_jitter_enabled'] is False
+    preset = presets.snapshot(cfg)
+
+    form['HDMI-1_image_jitter_seconds'] = '-1'
+    assert client.post('/', data=form).status_code == 400
+    assert cfg['displays']['HDMI-1']['image_jitter_seconds'] == 4
+
+    form.update({'HDMI-1_image_jitter_enabled': 'no', 'HDMI-1_image_jitter_seconds': '0'})
+    assert client.post('/', data=form).status_code == 302
+    assert cfg['displays']['HDMI-1']['image_jitter_enabled'] is False
+    restored = presets.restore(cfg, preset)['displays']['HDMI-1']
+    assert restored['image_jitter_enabled'] is True
+    assert restored['image_jitter_seconds'] == 4
+
+
 def test_smooth_progress_preference_saves_and_survives_presets(workflow):
     client, cfg, saves, restarts, root = workflow
     form = {'action': 'update_displays', 'HDMI-1_mode': 'spotify',

@@ -132,6 +132,8 @@ def init_config():
                     "mode": "random_image",
                     "fallback_mode": "random_image",   # <-- New fallback mode default
                     "image_interval": 60,
+                    "image_jitter_enabled": False,
+                    "image_jitter_seconds": 3,
                     "image_category": "",
                     "specific_image": "",
                     "shuffle_mode": False,

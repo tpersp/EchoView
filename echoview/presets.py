@@ -5,6 +5,7 @@ from echoview.displays import match_connector
 MAX_PRESETS = 20
 PLAYBACK_KEYS = {
     'mode', 'schedule', 'fallback_mode', 'image_interval', 'image_category', 'specific_image',
+    'image_jitter_enabled', 'image_jitter_seconds',
     'shuffle_mode', 'mixed_folders', 'rotate', 'aspect_filter', 'web_url',
     'web_use_external_browser', 'embed_metadata', 'youtube_autoplay', 'youtube_mute',
     'youtube_captions', 'youtube_quality', 'video_category', 'specific_video',
@@ -52,7 +53,8 @@ def restore(cfg, preset):
             result['displays'][target]['spotify_show_device'] = False
         if 'spotify_show_time' not in settings and result['displays'][target].get('spotify_show_time'):
             result['displays'][target]['spotify_show_time'] = False
-        for key,default in (('spotify_background_mode','black'),('spotify_background_dim',65)):
+        for key,default in (('spotify_background_mode','black'),('spotify_background_dim',65),
+                            ('image_jitter_enabled', False), ('image_jitter_seconds', 3)):
             if key not in settings and result['displays'][target].get(key,default)!=default:
                 result['displays'][target][key] = default
         matched += 1

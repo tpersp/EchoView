@@ -1,5 +1,6 @@
 from collections import Counter
 import random
+from echoview import playlist
 from echoview.playlist import reshuffle_cycle
 
 
@@ -28,3 +29,23 @@ def test_empty_singleton_and_duplicate_only_lists_are_safe():
     for paths in ([],['one'],['one','one']):
         before=list(paths);reshuffle_cycle(paths,'one',random.Random(1))
         assert paths==before
+
+
+def test_image_delay_uses_fixed_interval_until_jitter_is_enabled(monkeypatch):
+    def unexpected_draw(*args):
+        raise AssertionError("Fixed timing should not draw a random offset")
+
+    monkeypatch.setattr(playlist.random, "randint", unexpected_draw)
+    assert playlist.image_delay_ms({"image_interval": 15, "image_jitter_seconds": 3}) == 15000
+
+
+def test_jitter_samples_both_ends_and_preserves_a_one_second_minimum(monkeypatch):
+    settings = {"image_interval": 15, "image_jitter_enabled": True, "image_jitter_seconds": 3}
+    monkeypatch.setattr(playlist.random, "randint", lambda low, high: low)
+    assert playlist.image_delay_ms(settings) == 12000
+    settings["image_interval"] = 2
+    assert playlist.image_delay_ms(settings) == 1000
+    monkeypatch.setattr(playlist.random, "randint", lambda low, high: high)
+    assert playlist.image_delay_ms(settings) == 3000
+    settings["image_interval"] = 15
+    assert playlist.image_delay_ms(settings) == 18000
