@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 import time
+from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     os.environ['VIEWER_HOME']=directory; os.environ['IMAGE_DIR']=directory
@@ -146,8 +147,10 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
 
     cfg['displays']['fixture']['overlay'] = {'crt_sync_twitch': True, 'crt_intensity': 95}
     assert apply(cfg, ['fixture'], kind='overlay')
-    line._step()
+    with patch('echoview.crt_overlay.random.uniform', return_value=.2):
+        line._step()
     assert line.active_effect == 'twitch' and line.isVisible() and line.layers
+    first_twitch_y = line.y()
     sign = line.twitch_offset
     twitch = line.grab().toImage()
     if sign > 0:
@@ -160,13 +163,24 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     line.started_at -= .16
     line._step()
     assert not line.isVisible()
+    with patch('echoview.crt_overlay.random.uniform', return_value=.8):
+        line._step()
+    assert line.y() > first_twitch_y + picture.height() // 3
+    line.started_at -= .16
+    line._step()
 
     cfg['displays']['fixture']['overlay'] = {'crt_signal_dropout': True, 'crt_scanlines': True}
+    from PySide6.QtCore import QRect
+    probe = QRect(picture.x() + right, picture.y(), 1, 2)
+    original_rows = window.main_widget.grab(probe).toImage()
     assert apply(cfg, ['fixture'], kind='overlay')
     scanlines = window.crt_scanlines
     assert scanlines.isVisible() and scanlines.geometry() == picture
     tile = scanlines.tile.toImage()
     assert tile.pixelColor(0, 0).alpha() > 0 and tile.pixelColor(0, 1).alpha() == 0
+    rendered_rows = window.main_widget.grab(probe).toImage()
+    assert rendered_rows.pixelColor(0, 0).blue() < original_rows.pixelColor(0, 0).blue()
+    assert rendered_rows.pixelColor(0, 1) == original_rows.pixelColor(0, 1)
     texture = scanlines.tile.cacheKey()
     scanlines.place(picture)
     assert scanlines.tile.cacheKey() == texture
