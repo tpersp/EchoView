@@ -171,6 +171,9 @@ def init_config():
                 "clock_enabled": False,        # Off by default
                 "crt_rolling_line": False,
                 "crt_distortion": False,
+                "crt_sync_twitch": False,
+                "crt_scanlines": False,
+                "crt_signal_dropout": False,
                 "background_enabled": False,   # Off by default
                 "font_color": "#FFFFFF",
                 "bg_color": "#000000",

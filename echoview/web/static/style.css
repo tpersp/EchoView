@@ -393,7 +393,8 @@ form .schedule-folder-chip button { flex: 0 0 auto; border: 0; background: trans
 .spotify-preview-screen[data-layout="classic"] .spotify-preview-info > [data-preview-song] { font-weight: 700; }
 .spotify-preview-screen[data-layout="classic"] .spotify-preview-info > [hidden] { display: none; }
 /* Local clock preview on a sample light/dark background */
-.overlay-preview { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border-muted); }
+.overlay-preview, .crt-effects { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border-muted); }
+.crt-effects .fields-grid { margin-top: 12px; }
 .overlay-preview h3 { font-size: 13px; margin-bottom: 12px; }
 .overlay-preview-screen { position: relative; width: 100%; max-width: 640px; margin: 0 auto 10px; overflow: hidden; border-radius: 8px; border: 1px solid var(--input-border); background: linear-gradient(115deg,#172a3a 0%,#315064 46%,#c5d6df 46.2%,#f2f5f6 100%); isolation: isolate; }
 .overlay-preview-safe { position: absolute; }

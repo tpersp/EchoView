@@ -46,6 +46,13 @@ VALID_MEDIA_EXT = (
     ".jpg", ".jpeg", ".png", ".gif",
     ".mp4", ".mov", ".avi", ".mkv", ".webm"
 )
+CRT_OVERLAY_TOGGLES = {
+    'crt_rolling_line': 'CRT rolling line',
+    'crt_distortion': 'CRT distortion',
+    'crt_sync_twitch': 'Horizontal sync twitch',
+    'crt_scanlines': 'Scanlines',
+    'crt_signal_dropout': 'Signal dropout',
+}
 
 def detect_monitors_extended():
     return discover_monitors()
@@ -942,7 +949,7 @@ def overlay_config():
                 blink = f'{monitor}_clock_blink_separators' in request.form
                 if 'clock_blink_separators' in old_overlay or blink:
                     new_overlay['clock_blink_separators'] = blink
-            for key in ('crt_rolling_line', 'crt_distortion'):
+            for key in CRT_OVERLAY_TOGGLES:
                 if f'{monitor}_{key}_present' in request.form:
                     enabled = f'{monitor}_{key}' in request.form
                     if key in old_overlay or enabled:
@@ -991,6 +998,7 @@ def overlay_config():
             monitors=monitors_cfg,
             overlay_defaults=cfg.get('overlay', {}),
             crt_limits=CRT_OVERLAY_LIMITS,
+            crt_toggles=CRT_OVERLAY_TOGGLES,
             preview_geometry={name: clock_preview_geometry(display, name, inventory.get(name, {}))
                               for name, display in monitors_cfg.items()},
             overlay_clock=scheduling.device_clock(),

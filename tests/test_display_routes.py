@@ -310,6 +310,9 @@ def test_invalid_clock_format_preserves_config(controller):
     ('clock_blink_separators', 'clock_blink_present'),
     ('crt_rolling_line', 'crt_rolling_line_present'),
     ('crt_distortion', 'crt_distortion_present'),
+    ('crt_sync_twitch', 'crt_sync_twitch_present'),
+    ('crt_scanlines', 'crt_scanlines_present'),
+    ('crt_signal_dropout', 'crt_signal_dropout_present'),
 ])
 def test_overlay_toggle_applies_live_and_cached_form_preserves_it(controller, monkeypatch, field, marker):
     client,cfg,found,saved,applied=controller

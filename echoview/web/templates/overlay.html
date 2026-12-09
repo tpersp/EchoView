@@ -34,18 +34,21 @@
           </div>
           <div class="section-heading"><small data-preview-status role="status">Connecting…</small><small>Device time · {{ overlay_clock.zone }}</small></div>
         </div>
-        <div class="form-actions">
-          <input type="hidden" name="{{ pre }}crt_rolling_line_present" value="1">
-          {{ f.toggle(pre ~ 'crt_rolling_line','CRT rolling line',over.crt_rolling_line|default(false),value='on') }}
-          <input type="hidden" name="{{ pre }}crt_distortion_present" value="1">
-          {{ f.toggle(pre ~ 'crt_distortion','CRT distortion',over.crt_distortion|default(false),value='on') }}
-        </div>
-        <div class="fields-grid">
-          {% for key, label in [('crt_intensity','Intensity (%)'), ('crt_interval_seconds','Average pause (seconds)')] %}
-            {% set limits = crt_limits[key] %}
-            {{ f.input(pre ~ key,label,over.get(key,limits[0]),'number',min=limits[1],max=limits[2],step=1,required=true) }}
-          {% endfor %}
-        </div>
+        <section class="crt-effects">
+          <div class="section-heading"><h3>CRT effects</h3></div>
+          <div class="toggle-grid">
+            {% for key, label in crt_toggles.items() %}
+              <input type="hidden" name="{{ pre }}{{ key }}_present" value="1">
+              {{ f.toggle(pre ~ key,label,over.get(key,false),value='on') }}
+            {% endfor %}
+          </div>
+          <div class="fields-grid">
+            {% for key, label in [('crt_intensity','Intensity (%)'), ('crt_interval_seconds','Average pause between effects (seconds)')] %}
+              {% set limits = crt_limits[key] %}
+              {{ f.input(pre ~ key,label,over.get(key,limits[0]),'number',min=limits[1],max=limits[2],step=1,required=true) }}
+            {% endfor %}
+          </div>
+        </section>
       </section>
       {% endfor %}
     </div>

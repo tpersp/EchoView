@@ -143,6 +143,45 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     line.started_at = time.monotonic() - duration - .01
     line._step()
     assert not line.isVisible() and line.started_at is None
+
+    cfg['displays']['fixture']['overlay'] = {'crt_sync_twitch': True, 'crt_intensity': 95}
+    assert apply(cfg, ['fixture'], kind='overlay')
+    line._step()
+    assert line.active_effect == 'twitch' and line.isVisible() and line.layers
+    sign = line.twitch_offset
+    twitch = line.grab().toImage()
+    if sign > 0:
+        assert twitch.pixelColor(right, line.height() // 2).blue() < 50
+    else:
+        assert twitch.pixelColor(left, line.height() // 2).blue() > 200
+    line.started_at = time.monotonic() - .10
+    line._step()
+    assert 0 < abs(line.twitch_offset) < abs(sign) and line.twitch_offset * sign < 0
+    line.started_at -= .16
+    line._step()
+    assert not line.isVisible()
+
+    cfg['displays']['fixture']['overlay'] = {'crt_signal_dropout': True, 'crt_scanlines': True}
+    assert apply(cfg, ['fixture'], kind='overlay')
+    scanlines = window.crt_scanlines
+    assert scanlines.isVisible() and scanlines.geometry() == picture
+    tile = scanlines.tile.toImage()
+    assert tile.pixelColor(0, 0).alpha() > 0 and tile.pixelColor(0, 1).alpha() == 0
+    texture = scanlines.tile.cacheKey()
+    scanlines.place(picture)
+    assert scanlines.tile.cacheKey() == texture
+    line._step()
+    assert line.active_effect == 'dropout' and line.isVisible() and not line.layers
+    assert len(line.streaks) == 4 and scanlines.isVisible()
+    line.started_at -= .13
+    line._step()
+    assert not line.isVisible() and scanlines.isVisible()
+    cfg['displays']['fixture']['overlay']['crt_signal_dropout'] = False
+    assert apply(cfg, ['fixture'], kind='overlay')
+    assert scanlines.isVisible() and not line.timer.isActive()
+    cfg['displays']['fixture']['overlay']['crt_scanlines'] = False
+    assert apply(cfg, ['fixture'], kind='overlay')
+    assert not scanlines.isVisible() and movie.state() == QMovie.Running
     for mode in ('random_image','videos','web_page','spotify'):
         window.current_mode=mode
         if mode=='spotify':
@@ -203,5 +242,6 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     movie.stop(); window.current_movie=None; window.foreground_label.setMovie(None)
     window.close(); app.processEvents()
     print('Native CRT overlay passed: separate and combined effects, shifted picture pixels, live settings and uninterrupted GIF.')
+    print('Native CRT additions passed: sync twitch and return, signal dropout, static scanline texture, and live toggles.')
     print('Native clock live apply passed across images/video/web/Spotify: enable, disable, size, contrast, color, stable window and unchanged media/timers.')
     print('Native live apply passed: same window/timeline/artwork/poll timer, layout/progress changes, stale request rejection and paused fallback preservation.')

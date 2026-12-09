@@ -267,7 +267,8 @@ class DisplayWindow(QMainWindow):
         self.hls_player.playbackStateChanged.connect(self._on_hls_state)
         self.hls_video_widget.videoSink().videoSizeChanged.connect(self.setup_layout)
 
-        from echoview.crt_overlay import CRTOverlay
+        from echoview.crt_overlay import CRTOverlay, CRTScanlines
+        self.crt_scanlines = CRTScanlines(self.main_widget)
         self.crt_overlay = CRTOverlay(self.main_widget, self._crt_overlay_bounds,
                                       self._crt_picture_layers, self.clock_label)
 
@@ -346,9 +347,12 @@ class DisplayWindow(QMainWindow):
             self.hls_video_widget.lower()
         self.bg_label.lower()
         self._correct_label_font(self.clock_label, getattr(self, "overlay_config", {}).get("clock_font_size", 26), rect)
-        if hasattr(self, 'spotify_card') and self.spotify_card.isVisible():
+        card_visible = hasattr(self, 'spotify_card') and self.spotify_card.isVisible()
+        if card_visible:
             self.spotify_card.setGeometry(rect)
             self.spotify_card.raise_()
+        self.crt_scanlines.place(self._crt_overlay_bounds())
+        if card_visible:
             self._position_spotify_progress_bar(rect, margin)
             if hasattr(self, 'overlay_config') and self.clock_label.isVisible():
                 self._place_overlay_label(self.clock_label, self.overlay_config.get('clock_position', 'bottom-center'), rect)
@@ -2215,6 +2219,7 @@ class DisplayWindow(QMainWindow):
     def _set_overlay(self, settings):
         self.overlay_config = dict(settings)
         self.crt_overlay.apply_settings(settings)
+        self.crt_scanlines.apply_settings(settings, self.crt_overlay.intensity)
         self.clock_label.useDifference = bool(settings.get('auto_negative_font', False))
         color = settings.get('font_color', '#FFFFFF')
         self.clock_label.setStyleSheet('background: transparent;' if self.clock_label.useDifference else
