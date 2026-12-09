@@ -33,7 +33,7 @@ from echoview.utils import (
 from echoview.spotify_state import read_state, state_directory
 from echoview.live_settings import visual_changes, request_update
 from echoview.web.spotify_auth import DEFAULT_SCOPE, validate_config, cached_status, oauth_client, auth_method
-from echoview.presentation import safe_area_settings, RESOURCE_PROFILES, EDGES
+from echoview.presentation import safe_area_settings, RESOURCE_PROFILES, EDGES, CRT_OVERLAY_LIMITS
 from echoview.displays import (discover_monitors, reconcile_displays, mode_choices,
                                apply_output_mode, DISPLAY_ASPECTS, display_pixel_aspect)
 from echoview import embed_utils
@@ -946,6 +946,20 @@ def overlay_config():
                 rolling_line = f'{monitor}_crt_rolling_line' in request.form
                 if 'crt_rolling_line' in old_overlay or rolling_line:
                     new_overlay['crt_rolling_line'] = rolling_line
+            for key, label in (('crt_intensity', 'CRT intensity'),
+                               ('crt_interval_seconds', 'CRT interval')):
+                raw = request.form.get(f'{monitor}_{key}')
+                if raw is None:
+                    continue
+                default, minimum, maximum = CRT_OVERLAY_LIMITS[key]
+                try:
+                    value = int(raw)
+                except ValueError:
+                    value = minimum - 1
+                if not minimum <= value <= maximum:
+                    return f'{label} must be a whole number from {minimum} to {maximum}.', 400
+                if key in old_overlay or value != default:
+                    new_overlay[key] = value
             if new_overlay['clock_position'] not in positions:
                 return 'Choose a valid clock position.', 400
             if new_overlay != old_overlay:
@@ -975,6 +989,7 @@ def overlay_config():
             theme=cfg.get("theme", "dark"),
             monitors=monitors_cfg,
             overlay_defaults=cfg.get('overlay', {}),
+            crt_limits=CRT_OVERLAY_LIMITS,
             preview_geometry={name: clock_preview_geometry(display, name, inventory.get(name, {}))
                               for name, display in monitors_cfg.items()},
             overlay_clock=scheduling.device_clock(),

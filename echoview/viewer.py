@@ -2191,7 +2191,7 @@ class DisplayWindow(QMainWindow):
 
     def _set_overlay(self, settings):
         self.overlay_config = dict(settings)
-        self.crt_rolling_line.set_enabled(bool(settings.get("crt_rolling_line", False)))
+        self.crt_rolling_line.apply_settings(settings)
         self.clock_label.useDifference = bool(settings.get('auto_negative_font', False))
         color = settings.get('font_color', '#FFFFFF')
         self.clock_label.setStyleSheet('background: transparent;' if self.clock_label.useDifference else

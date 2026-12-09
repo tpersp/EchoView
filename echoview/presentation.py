@@ -4,6 +4,10 @@ import math
 EDGES = ("left", "right", "top", "bottom")
 DEFAULT_SAFE_AREA = dict.fromkeys(EDGES, 0.0)
 RESOURCE_PROFILES = ("standard", "standard_lite", "pi3")
+CRT_OVERLAY_LIMITS = {
+    "crt_intensity": (65, 1, 100),
+    "crt_interval_seconds": (25, 5, 300),
+}
 
 
 def bounded_int(value, default, minimum, maximum):

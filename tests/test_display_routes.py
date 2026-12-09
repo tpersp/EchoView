@@ -329,3 +329,21 @@ def test_overlay_toggle_applies_live_and_cached_form_preserves_it(controller, mo
     del data[f'Composite-1_{field}']
     assert client.post('/overlay_config',data=data).status_code==302
     assert saved[-1]['displays']['Composite-1']['overlay'][field] is False
+
+
+def test_crt_controls_validate_and_apply_live(controller, monkeypatch):
+    client, cfg, found, saved, applied = controller
+    live = []
+    monkeypatch.setattr(routes, 'apply_live_settings',
+                        lambda cfg, names, kind: live.append(cfg['displays']['Composite-1']['overlay']) or True)
+    data = overlay_form(cfg)
+    data.update({'Composite-1_crt_intensity': '90', 'Composite-1_crt_interval_seconds': '4'})
+    assert client.post('/overlay_config', data=data).status_code == 400
+    assert not saved and not live
+    data['Composite-1_crt_interval_seconds'] = '12'
+    assert client.post('/overlay_config', data=data).status_code == 302
+    assert live[-1]['crt_intensity'] == 90
+    assert live[-1]['crt_interval_seconds'] == 12
+    cfg['displays']['Composite-1']['overlay'] = live[-1]
+    assert client.post('/overlay_config', data=overlay_form(cfg)).status_code == 302
+    assert saved[-1]['displays']['Composite-1']['overlay']['crt_interval_seconds'] == 12

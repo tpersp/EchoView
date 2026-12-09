@@ -74,13 +74,19 @@ with tempfile.TemporaryDirectory(prefix='echoview-live-') as directory:
     assert line.isVisible() and line.height() <= 12
     assert line.width() == window.presentation_rect().width()
     assert line.timer.interval() == 40
+    before_intensity = line.grab().toImage().pixelColor(0, 0).red()
+    sweep_started = line.started_at
+    cfg['displays']['fixture']['overlay'].update(crt_intensity=95, crt_interval_seconds=10)
+    assert apply(cfg, ['fixture'], kind='overlay')
+    assert line.started_at == sweep_started and line.intensity == 95
+    assert line.grab().toImage().pixelColor(0, 0).red() > before_intensity
     previous_y = line.y()
     line.started_at -= .5
     line._step()
     assert line.y() < previous_y
     line.started_at -= line.SWEEP_SECONDS
     line._step()
-    assert not line.isVisible() and 15_000 <= line.timer.interval() <= 35_000
+    assert not line.isVisible() and 6_000 <= line.timer.interval() <= 14_000
     cfg['displays']['fixture']['overlay']['crt_rolling_line'] = False
     assert apply(cfg, ['fixture'], kind='overlay')
     assert not line.timer.isActive() and not line.isVisible()

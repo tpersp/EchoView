@@ -38,6 +38,12 @@
           <input type="hidden" name="{{ pre }}crt_rolling_line_present" value="1">
           {{ f.toggle(pre ~ 'crt_rolling_line','CRT rolling line',over.crt_rolling_line|default(false),value='on') }}
         </div>
+        <div class="fields-grid">
+          {% for key, label in [('crt_intensity','Intensity (%)'), ('crt_interval_seconds','Average pause (seconds)')] %}
+            {% set limits = crt_limits[key] %}
+            {{ f.input(pre ~ key,label,over.get(key,limits[0]),'number',min=limits[1],max=limits[2],step=1,required=true) }}
+          {% endfor %}
+        </div>
       </section>
       {% endfor %}
     </div>
