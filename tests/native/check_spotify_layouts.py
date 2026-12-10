@@ -61,9 +61,29 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
     assert card.previous.ink.name() == '#feffe0'
     assert card.previous.surface.name() == '#000000' and card.previous.surface.alpha() == 100
     card.grab().save('/tmp/echoview-previous-blurred-preview.png')
+    history = card.previous
+    assert not history.title_timer.isActive()
+    long_title = {**info, 'previous_song': 'A long song title with a different ending that must remain readable'}
+    card.set_track(str(path), long_title, live_style, 1.0)
+    assert history.title_distance > 0 and history.title_timer.interval() == history.TITLE_PAUSE_MS
+    beginning = history.grab().toImage()
+    history._advance_title()
+    history.title_scroll_started -= 1
+    history._advance_title()
+    offset = history.title_offset
+    assert 0 < offset < history.title_distance and history.grab().toImage() != beginning
+    card.set_track(str(path), long_title, live_style, 1.0)
+    assert history.title_offset == offset and history.title_phase == 'scroll'
+    history.title_scroll_started -= 60
+    history._advance_title()
+    assert history.title_offset == history.title_distance and history.title_phase == 'end'
+    assert history.title_timer.interval() == history.TITLE_PAUSE_MS
+    history._advance_title()
+    assert history.title_offset == 0 and history.title_phase == 'start'
     card.set_track('',info,{'spotify_layout':'poster'},1.0)
     assert not card.labels[3].text()
     assert card.previous.isHidden()
+    assert not history.title_timer.isActive()
     card.set_track('',{}, {'spotify_show_device':True},1.0)
     assert not card.labels[3].text()
     assert card.artwork.text() == 'Artwork unavailable'

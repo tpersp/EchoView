@@ -1,5 +1,7 @@
 """Artwork-first Spotify layouts; constructed only by the native viewer."""
-from PySide6.QtCore import Qt, QRect, QSize
+import time
+
+from PySide6.QtCore import Qt, QRect, QSize, QTimer
 from PySide6.QtGui import QFont, QPixmap, QTransform, QPainter, QBrush, QColor, QLinearGradient, QGradient, QFontMetrics
 from PySide6.QtWidgets import QWidget, QLabel
 from echoview.displays import fit_dimensions
@@ -17,6 +19,9 @@ def classic_panel_colours(options):
 class PreviousTrackCard(QWidget):
     """A small, separate history card using already cached Spotify artwork."""
 
+    TITLE_PAUSE_MS = 1400
+    TITLE_FRAME_MS = 40
+
     def __init__(self, parent):
         super().__init__(parent)
         self.song = self.artist = self.art_path = ''
@@ -25,6 +30,14 @@ class PreviousTrackCard(QWidget):
         self.ink = QColor('#edf2f7')
         self.surface = QColor(0, 0, 0, 184)
         self.border = QColor(Qt.transparent)
+        self.title_key = None
+        self.title_offset = 0
+        self.title_distance = 0
+        self.title_phase = 'start'
+        self.title_scroll_started = 0
+        self.title_timer = QTimer(self)
+        self.title_timer.setSingleShot(True)
+        self.title_timer.timeout.connect(self._advance_title)
         self.hide()
 
     def set_track(self, info, options, pixel_aspect):
@@ -49,7 +62,77 @@ class PreviousTrackCard(QWidget):
                 self.surface = QColor(shade, shade, shade, 100)
             self.border = QColor(self.ink)
             self.border.setAlpha(48)
+        self._sync_title()
         self.update()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._sync_title()
+
+    def hideEvent(self, event):
+        self.title_timer.stop()
+        self.title_key = None
+        super().hideEvent(event)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._sync_title()
+
+    def _row_geometry(self):
+        height = self.height()
+        pad = max(4, height // 10)
+        side = max(1, height - 2 * pad)
+        art_width = min(self.width() // 3, max(1, round(side / self.pixel_aspect)))
+        cover = QRect(pad, pad, art_width, side)
+        x = cover.right() + pad + 1
+        return cover, QRect(x, pad, max(1, self.width() - x - pad),
+                            max(1, side // (3 if self.artist else 2)))
+
+    def _row_font(self, row_height, factor, bold):
+        font = QFont(self.font())
+        font.setStretch(text_stretch(self.pixel_aspect))
+        font.setPixelSize(max(7, min(row_height, round(self.height() * factor))))
+        font.setBold(bold)
+        return font
+
+    def _sync_title(self):
+        if not self.isVisible():
+            return
+        _, row = self._row_geometry()
+        font = self._row_font(row.height(), .26, True)
+        key = (self.song, row.width(), font.key())
+        if key == self.title_key:
+            return
+        self.title_key = key
+        self.title_timer.stop()
+        self.title_offset = 0
+        self.title_distance = max(0, QFontMetrics(font).horizontalAdvance(self.song) - row.width())
+        self.title_phase = 'start'
+        if self.title_distance:
+            self.title_timer.start(self.TITLE_PAUSE_MS)
+
+    def _advance_title(self):
+        if not self.isVisible() or not self.title_distance:
+            return
+        if self.title_phase == 'end':
+            self.title_offset = 0
+            self.title_phase = 'start'
+            delay = self.TITLE_PAUSE_MS
+        else:
+            now = time.monotonic()
+            if self.title_phase == 'start':
+                self.title_scroll_started = now
+                self.title_phase = 'scroll'
+            speed = max(32, min(70, self.title_distance / 9))
+            self.title_offset = min(self.title_distance, round((now - self.title_scroll_started) * speed))
+            if self.title_offset == self.title_distance:
+                self.title_phase = 'end'
+                delay = self.TITLE_PAUSE_MS
+            else:
+                delay = self.TITLE_FRAME_MS
+        _, row = self._row_geometry()
+        self.update(row.translated(0, row.height()))
+        self.title_timer.start(delay)
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -57,11 +140,7 @@ class PreviousTrackCard(QWidget):
         painter.setPen(self.border)
         painter.setBrush(self.surface)
         painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 8, 8)
-        height = self.height()
-        pad = max(4, height // 10)
-        side = height - 2 * pad
-        art_width = min(self.width() // 3, max(1, round(side / self.pixel_aspect)))
-        cover = QRect(pad, pad, art_width, side)
+        cover, row = self._row_geometry()
         if self.artwork.isNull():
             placeholder = QColor(self.ink)
             placeholder.setAlpha(40)
@@ -72,26 +151,29 @@ class PreviousTrackCard(QWidget):
             painter.setRenderHint(QPainter.SmoothPixmapTransform)
             painter.drawPixmap(cover, self.artwork)
 
-        font = painter.font()
-        font.setStretch(text_stretch(self.pixel_aspect))
-        x = cover.right() + pad + 1
-        width = max(1, self.width() - x - pad)
         rows = [('Last seen', .18, 188, False),
                 (self.song, .26, 255, True),
                 (self.artist, .19, 210, False)]
         if not self.artist:
             rows.pop()
-        row_height = side // len(rows)
         for index, (text, factor, alpha, bold) in enumerate(rows):
-            font.setPixelSize(max(7, min(row_height, round(height * factor))))
-            font.setBold(bold)
+            font = self._row_font(row.height(), factor, bold)
             painter.setFont(font)
             color = QColor(self.ink)
             color.setAlpha(alpha)
             painter.setPen(color)
-            line = QFontMetrics(font).elidedText(text, Qt.ElideRight, width)
-            painter.drawText(QRect(x, pad + index * row_height, width, row_height),
-                             Qt.AlignLeft | Qt.AlignVCenter, line)
+            target = row.translated(0, index * row.height())
+            alignment = Qt.AlignLeft | Qt.AlignVCenter
+            if index == 1 and self.title_distance:
+                painter.save()
+                painter.setClipRect(target)
+                target.translate(-self.title_offset, 0)
+                target.setWidth(row.width() + self.title_distance + 2)
+                painter.drawText(target, alignment, text)
+                painter.restore()
+            else:
+                line = QFontMetrics(font).elidedText(text, Qt.ElideRight, row.width())
+                painter.drawText(target, alignment, line)
         painter.end()
 
 

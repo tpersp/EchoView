@@ -48,7 +48,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const previousParent = layout === 'classic' ? screen : preview.querySelector('.spotify-preview-info');
     if (previous.parentElement !== previousParent) previousParent.append(previous);
     previous.classList.toggle('centered', !sideBySide && layout !== 'classic');
-    previous.querySelector('[data-preview-previous-title]').textContent = data.previous_song || '';
+    const previousTitle = previous.querySelector('[data-preview-previous-title]');
+    const titleViewport = previousTitle.parentElement;
+    const title = data.previous_song || '';
+    if (previousTitle.textContent !== title) {
+      titleViewport.classList.remove('scrolling');
+      previousTitle.textContent = title;
+      titleViewport.title = title;
+    }
     const previousArtist = previous.querySelector('[data-preview-previous-artist]');
     previousArtist.textContent = data.previous_artist || '';
     previousArtist.hidden = !data.previous_artist;
@@ -103,6 +110,12 @@ document.addEventListener('DOMContentLoaded', () => {
       bar.style.top=''; bar.style.left=''; bar.style.bottom=''; bar.style.height=''; bar.style.width='';bar.style.borderRadius='';bar.style.border='';bar.style.boxSizing='';
       timing.removeAttribute('style');preview.querySelector('.spotify-preview-info').hidden=false;
     }
+    const distance = previous.hidden ? 0 : previousTitle.offsetWidth - titleViewport.clientWidth;
+    if (distance > 0) {
+      titleViewport.style.setProperty('--title-travel', `${-distance}px`);
+      titleViewport.style.setProperty('--title-cycle', `${Math.max(4, 3 + distance / 22)}s`);
+    }
+    titleViewport.classList.toggle('scrolling', distance > 0);
     preview.querySelector('[data-preview-note]').textContent = data === example ? 'Example track' : 'Now playing';
   }
   function renderClassic(preview,screen,image,width,height,ratio,value,enabled) {
