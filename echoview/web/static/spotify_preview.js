@@ -44,11 +44,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const previous = preview.querySelector('[data-preview-previous]');
     const sideBySide = layout === 'album_card' && ratio >= 1.2;
     previous.hidden = !enabled('spotify_show_previous', false) || !data.previous_song;
-    previous.classList.toggle('stacked', sideBySide);
-    previous.querySelector('[data-preview-previous-heading]').textContent = sideBySide ? 'Last seen' : 'Last seen · ';
-    previous.querySelector('[data-preview-previous-title]').textContent = [data.previous_song,
-      sideBySide ? data.previous_artist : ''].filter(Boolean).join(' · ');
-    const image = preview.querySelector('img');
+    screen.classList.toggle('has-previous', !previous.hidden);
+    const previousParent = layout === 'classic' ? screen : preview.querySelector('.spotify-preview-info');
+    if (previous.parentElement !== previousParent) previousParent.append(previous);
+    previous.classList.toggle('centered', !sideBySide && layout !== 'classic');
+    previous.querySelector('[data-preview-previous-title]').textContent = data.previous_song || '';
+    const previousArtist = previous.querySelector('[data-preview-previous-artist]');
+    previousArtist.textContent = data.previous_artist || '';
+    previousArtist.hidden = !data.previous_artist;
+    const previousImage = previous.querySelector('img');
+    previousImage.hidden = !data.previous_artwork;
+    if (data.previous_artwork) {
+      if (previousImage.getAttribute('src') !== data.previous_artwork) previousImage.src = data.previous_artwork;
+    } else previousImage.removeAttribute('src');
+    const image = preview.querySelector('.spotify-preview-art img');
     if (data.artwork) {
       if (image.getAttribute('src') !== data.artwork) image.src = data.artwork;
       image.hidden = false;
@@ -115,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rows=[...info.children].filter(node=>!node.hidden);
     info.hidden=!rows.length;
     const font=Math.max(8,Math.min(Math.max(8,Math.min(512,Math.floor(safe.h/4))),Math.trunc(Number(value('spotify_font_size',18)))||18));
-    const factors=[1.25,1,.85,.75,.78];
+    const factors=[1.25,1,.85,.75];
     const rowHeight=node=>Math.round(Math.max(1,Math.round(font*factors[[...info.children].indexOf(node)]))*1.4);
     const position=value('spotify_info_position','bottom-center');
     const hasProgress=enabled('spotify_show_progress',false)||enabled('spotify_show_time',false);
@@ -154,6 +163,14 @@ document.addEventListener('DOMContentLoaded', () => {
       timing.style.fontSize=`${Math.max(10,Math.min(32,font))*sy}px`;timing.style.transform='none';timing.style.padding='0';
       if (!bar.hidden) bar.style.width=`${Math.max(1,safe.w-2*m-timeWidth-8)*sx}px`;
     }
+    const previous = preview.querySelector('[data-preview-previous]');
+    const miniHeight = Math.max(38, Math.min(62, Math.floor(safe.h / 8)));
+    const miniWidth = Math.min(safe.w - 2*m, Math.max(120, Math.min(250, Math.floor(safe.w * .43))));
+    let miniY = position.includes('top') ? safe.y + safe.h - miniHeight - m : safe.y + m;
+    if (hasProgress && position.includes('top') && y > safe.y + safe.h / 2) miniY = Math.min(miniY, y - miniHeight - 4);
+    if (hasProgress && !position.includes('top') && y < safe.y + safe.h / 2) miniY = Math.max(miniY, y + barHeight + 5);
+    box(previous,{x:safe.x + safe.w - miniWidth - m,y:miniY,w:miniWidth,h:miniHeight});
+    previous.style.setProperty('--mini-font', `${Math.max(4, miniHeight * sy / 5)}px`);
   }
   function renderAll() { previews.filter(preview => preview.open).forEach(render); }
   async function refresh() {

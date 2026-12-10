@@ -832,8 +832,9 @@ def spotify_now_playing():
     cfg = load_config()
     active = any(display.get('mode') == 'spotify' for display in cfg.get('displays', {}).values())
     state = read_state(state_directory(VIEWER_HOME), cfg.get('spotify', {}), active)
-    if state.get('artwork'):
-        state['artwork'] = url_for('main.spotify_artwork', key=state['artwork'])
+    for field in ('artwork', 'previous_artwork'):
+        if state.get(field):
+            state[field] = url_for('main.spotify_artwork', key=state[field])
     response = jsonify(state)
     response.headers['Cache-Control'] = 'no-store'
     return response

@@ -59,7 +59,9 @@ def test_web_snapshot_and_artwork_never_call_spotify(tmp_path, monkeypatch):
     image = tmp_path/'source.png'
     Image.new('RGB', (32,32), 'blue').save(image)
     import time
-    publisher(Playback('playing', song='Song', fetched_time=time.monotonic(), art_url='url', art_path=str(image)), cfg['spotify'])
+    publisher(Playback('playing', song='Song', fetched_time=time.monotonic(), art_url='url', art_path=str(image),
+                       previous_song='Earlier', previous_art_url='earlier-url', previous_art_path=str(image)),
+              cfg['spotify'])
     monkeypatch.setattr(routes, 'load_config', lambda: cfg)
     monkeypatch.setattr(routes, 'state_directory', lambda _: tmp_path)
     monkeypatch.setattr(routes, 'oauth_client', lambda *a, **kw: (_ for _ in ()).throw(AssertionError('API call')))
@@ -70,6 +72,8 @@ def test_web_snapshot_and_artwork_never_call_spotify(tmp_path, monkeypatch):
     assert response.json['song'] == 'Song'
     assert response.headers['Cache-Control'] == 'no-store'
     assert client.get(response.json['artwork']).status_code == 200
+    assert response.json['previous_song'] == 'Earlier'
+    assert client.get(response.json['previous_artwork']).status_code == 200
     assert client.get('/spotify/artwork/not-a-key.jpg').status_code == 404
     cfg['displays']['HDMI-1']['mode'] = 'random_image'
     assert client.get('/spotify/now-playing').json == {'status': 'inactive'}

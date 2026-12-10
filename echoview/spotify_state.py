@@ -32,14 +32,7 @@ class StatePublisher:
         now = self.clock()
         key = None
         if result.art_url and result.art_path:
-            key = hashlib.sha256(result.art_url.encode()).hexdigest()[:16]
-            target = self.directory / f'art-{key}.jpg'
-            if not target.exists():
-                from PIL import Image
-                with Image.open(result.art_path) as image:
-                    image = image.convert('RGB')
-                    image.thumbnail((320, 320))
-                    self._atomic(target, lambda stream: image.save(stream, format='JPEG', quality=85))
+            key = self._artwork(result.art_url, result.art_path)
             self.art_key, self.art_url = key, result.art_url
         elif result.art_url == self.art_url:
             key = self.art_key
@@ -48,12 +41,13 @@ class StatePublisher:
                  ('status', 'song', 'artist', 'album', 'progress_ms', 'duration_ms',
                   'device_name', 'device_type', 'shuffle', 'repeat', 'art_colors',
                   'previous_song', 'previous_artist')}
+        previous_key = self._artwork(result.previous_art_url, result.previous_art_path)
         state.update(published_at=now, sampled_at=now-max(0, self.monotonic()-result.fetched_time),
-                     account=fingerprint(cfg), artwork=key)
+                     account=fingerprint(cfg), artwork=key, previous_artwork=previous_key)
         self._atomic(self.directory / 'state.json', lambda stream: stream.write(json.dumps(state).encode()))
         # Keep a bounded pair of artwork thumbnails; never touch source media.
         images = sorted(self.directory.glob('art-*.jpg'), key=lambda path: path.stat().st_mtime, reverse=True)
-        keep = {self.directory / f'art-{key}.jpg'} if key else set()
+        keep = {self.directory / f'art-{item}.jpg' for item in (key, previous_key) if item}
         for image in images:
             if image in keep:
                 continue
@@ -61,6 +55,22 @@ class StatePublisher:
                 keep.add(image)
             else:
                 image.unlink(missing_ok=True)
+
+    def _artwork(self, url, path):
+        if not url or not path:
+            return None
+        key = hashlib.sha256(url.encode()).hexdigest()[:16]
+        target = self.directory / f'art-{key}.jpg'
+        if not target.exists():
+            from PIL import Image
+            try:
+                with Image.open(path) as image:
+                    image = image.convert('RGB')
+                    image.thumbnail((320, 320))
+                    self._atomic(target, lambda stream: image.save(stream, format='JPEG', quality=85))
+            except OSError:
+                return None
+        return key
 
     def _atomic(self, target, write):
         fd, name = tempfile.mkstemp(dir=self.directory, prefix='.snapshot-')

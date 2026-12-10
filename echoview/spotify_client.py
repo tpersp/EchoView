@@ -34,6 +34,8 @@ class Playback:
     art_colors: tuple = ()
     previous_song: str = ""
     previous_artist: str = ""
+    previous_art_url: str = ""
+    previous_art_path: str = ""
 
 
 def number(value):
@@ -127,9 +129,15 @@ class SpotifyPoller:
         identity = result.track_id or (result.song, result.artist, result.album, result.duration_ms)
         if self.observed_track is None or identity != self.observed_track[0]:
             self.previous_track = self.observed_track
-        self.observed_track = (identity, result.song, result.artist)
+        if self.observed_track and self.observed_track[0] == identity and not result.art_path:
+            observed = self.observed_track[1]
+            if result.art_url == observed.art_url:
+                result = replace(result, art_path=observed.art_path)
+        self.observed_track = (identity, result)
         if self.previous_track:
-            return replace(result, previous_song=self.previous_track[1], previous_artist=self.previous_track[2])
+            previous = self.previous_track[1]
+            return replace(result, previous_song=previous.song, previous_artist=previous.artist,
+                           previous_art_url=previous.art_url, previous_art_path=previous.art_path)
         return result
 
     def _client(self, cfg):

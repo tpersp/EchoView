@@ -66,29 +66,38 @@ def test_last_seen_uses_only_existing_playback_responses(tmp_path):
     now = [100]
     cfg = settings()
     calls = []
+    downloads = []
     tracks = iter([('a', 'First', True), ('a', 'First', True), ('b', 'Paused', False),
                    ('c', 'Current', True), ('c', 'Current', True), ('d', 'Other account', True)])
 
     def current_playback(**kwargs):
         track_id, title, active = next(tracks)
         calls.append(track_id)
-        payload = playing()
+        payload = playing(f'https://i.scdn.co/{track_id}')
         payload['is_playing'] = active
         payload['item'].update(id=track_id, name=title)
         return payload
 
+    def download(url, **kwargs):
+        downloads.append(url)
+        return Response(png())
+
     poller = spotify.SpotifyPoller(lambda: cfg, tmp_path / 'token', clock=lambda: now[0],
-                                   client_factory=lambda _: SimpleNamespace(current_playback=current_playback))
+                                   client_factory=lambda _: SimpleNamespace(current_playback=current_playback),
+                                   artwork_get=download)
+    first_art = poller.fetch().art_path
     for expected in ('', '', '', 'First', 'First'):
         result = poller.fetch()
         assert result.previous_song == expected
         if expected:
             assert result.previous_artist == 'Artist'
+            assert result.previous_art_path == first_art and Path(first_art).is_file()
         assert poller.fetch() is result
         now[0] += 5
     cfg['spotify']['client_id'] = 'another'
     assert poller.fetch().previous_song == ''
     assert calls == ['a', 'a', 'b', 'c', 'c', 'd']
+    assert downloads == ['https://i.scdn.co/a', 'https://i.scdn.co/c', 'https://i.scdn.co/d']
 
 
 @pytest.mark.parametrize("payload, status", [(None, "unavailable"), ({}, "unavailable"),

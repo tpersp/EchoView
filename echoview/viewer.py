@@ -236,9 +236,10 @@ class DisplayWindow(QMainWindow):
 
         # New: Spotify progress bar and timer
         from echoview.progress_bar import SmoothProgressBar
-        from echoview.spotify_card import SpotifyCard
+        from echoview.spotify_card import PreviousTrackCard, SpotifyCard
         self.spotify_card = SpotifyCard(self.main_widget)
         self.spotify_card.hide()
+        self.spotify_previous_card = PreviousTrackCard(self.main_widget)
         self.spotify_timeline = ProgressTimeline()
         self.spotify_progress_bar = SmoothProgressBar(self.main_widget)
         self.spotify_progress_bar.hide()
@@ -349,6 +350,7 @@ class DisplayWindow(QMainWindow):
         self._correct_label_font(self.clock_label, getattr(self, "overlay_config", {}).get("clock_font_size", 26), rect)
         card_visible = hasattr(self, 'spotify_card') and self.spotify_card.isVisible()
         if card_visible:
+            self.spotify_previous_card.hide()
             self.spotify_card.setGeometry(rect)
             self.spotify_card.raise_()
         self._place_crt_scanlines()
@@ -377,6 +379,39 @@ class DisplayWindow(QMainWindow):
         self._position_spotify_progress_bar(rect, margin)
         if hasattr(self, "overlay_config") and self.clock_label.isVisible():
             self._place_overlay_label(self.clock_label, self.overlay_config.get("clock_position", "bottom-center"), rect)
+        self._place_classic_previous(rect, margin)
+
+    def _place_classic_previous(self, rect, margin):
+        card = self.spotify_previous_card
+        if self.current_mode != 'spotify' or not self.spotify_info or not card.song:
+            card.hide()
+            return
+        area = rect.adjusted(margin, margin, -margin, -margin)
+        width = min(area.width(), max(120, min(250, rect.width() * 43 // 100)))
+        height = min(area.height(), max(38, min(62, rect.height() // 8)))
+        if width < 80 or height < 30:
+            card.hide()
+            return
+        blockers = [label.geometry() for label in
+                    (self.clock_label, self.spotify_info_label, self.spotify_progress_bar) if label.isVisible()]
+        top, bottom = area.top(), area.bottom() - height + 1
+        if self.spotify_progress_bar.isVisible():
+            bar = self.spotify_progress_bar.geometry()
+            if bar.center().y() < area.center().y():
+                top = max(top, min(bottom, bar.bottom() + 5))
+            else:
+                bottom = min(bottom, max(top, bar.top() - height - 4))
+        y_positions = (bottom, top) if self.disp_cfg.get('spotify_info_position', '').startswith('top') else (top, bottom)
+        candidates = [QRect(x, y, width, height) for y in y_positions
+                      for x in (area.right() - width + 1, area.left())]
+        geometry = next((candidate for candidate in candidates
+                         if not any(candidate.intersects(blocker) for blocker in blockers)), candidates[0])
+        card.setGeometry(geometry)
+        card.show()
+        card.raise_()
+        for label in (self.clock_label, self.spotify_info_label, self.spotify_progress_bar):
+            if label.isVisible():
+                label.raise_()
 
     def presentation_rect(self):
         rect = self.main_widget.rect()
@@ -1195,6 +1230,7 @@ class DisplayWindow(QMainWindow):
         self.spotify_info = None
         self.spotify_timeline.clear()
         self.spotify_card.hide()
+        self.spotify_previous_card.hide()
         self.foreground_label.show()
         self.bg_label.show()
         self.spotify_art_path = None
@@ -2013,6 +2049,7 @@ class DisplayWindow(QMainWindow):
             self.bg_label.setStyleSheet('background: '+style+';')
 
     def render_spotify(self, path):
+        previous = getattr(self, 'spotify_previous_card', None)
         if self.spotify_info:
             card = getattr(self, 'spotify_card', None)
             if card and self.disp_cfg.get('spotify_layout', 'classic') in ('album_card', 'poster'):
@@ -2039,6 +2076,9 @@ class DisplayWindow(QMainWindow):
                     self.update_spotify_progress()
                 self.setup_layout()
                 return
+            if previous is not None:
+                previous.set_track(self.spotify_info, self.disp_cfg.get('spotify_show_previous'),
+                                   self.physical_pixel_aspect())
             if card and card.isVisible():
                 card.hide()
                 self.foreground_label.show()
@@ -2098,6 +2138,8 @@ class DisplayWindow(QMainWindow):
             self.spotify_info_label.raise_()
             self.setup_layout()
         else:
+            if previous is not None:
+                previous.hide()
             if getattr(self,'_spotify_background_key',None) is not None:
                 self._spotify_background_key = None
                 self.bg_label.setStyleSheet('background-color: black;')
@@ -2203,6 +2245,7 @@ class DisplayWindow(QMainWindow):
                 "song": result.song, "artist": result.artist, "album": result.album,
                 "device_name": result.device_name,
                 "previous_song": result.previous_song, "previous_artist": result.previous_artist,
+                "previous_art_path": result.previous_art_path,
                 "art_colors": result.art_colors,
                 "progress_ms": result.progress_ms, "duration_ms": result.duration_ms,
                 "fetched_time": result.fetched_time,
