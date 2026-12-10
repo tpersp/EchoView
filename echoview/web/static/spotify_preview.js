@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const channels = [1,3,5].map(i => parseInt(ink.slice(i,i+2),16));
     const darkInk = (Math.max(...channels) + Math.min(...channels)) / 2 < 128;
     screen.style.setProperty('--preview-color', ink);
-    screen.style.setProperty('--previous-scrim', darkInk ? 'rgba(255,255,255,.392)' : 'rgba(0,0,0,.392)');
+    screen.style.setProperty('--previous-scrim', darkInk ? 'rgba(255,255,255,.204)' : 'rgba(0,0,0,.204)');
     screen.dataset.background = backgroundMode;
     screen.classList.toggle('automatic-contrast', enabled('spotify_negative_font',true));
     screen.dataset.position = value('spotify_info_position','bottom-center');

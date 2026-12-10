@@ -42,7 +42,8 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
             assert not card.artwork.geometry().intersects(card.previous.geometry())
             assert (card.previous.song, card.previous.artist) == ('Before Sunrise', 'Travelers')
             assert card.previous.grab().toImage().pixelColor(8, card.previous.height() // 2).red() == 198
-            assert card.previous.surface.alpha() == 16
+            assert card.previous.surface.alpha() == 10 and card.previous.border.alpha() == 24
+            assert card.previous.height() <= 52 and card.previous.width() <= 232
             if width==1280:
                 card.grab().save(f'/tmp/echoview-{layout}-preview.png')
     card.resize(1024, 600)
@@ -59,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
     card.set_track(str(path), info, live_style, 1.0)
     app.processEvents()
     assert card.previous.ink.name() == '#feffe0'
-    assert card.previous.surface.name() == '#000000' and card.previous.surface.alpha() == 100
+    assert card.previous.surface.name() == '#000000' and card.previous.surface.alpha() == 52
     card.grab().save('/tmp/echoview-previous-blurred-preview.png')
     history = card.previous
     assert not history.title_timer.isActive()

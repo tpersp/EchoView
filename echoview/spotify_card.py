@@ -30,6 +30,7 @@ class PreviousTrackCard(QWidget):
         self.ink = QColor('#edf2f7')
         self.surface = QColor(0, 0, 0, 184)
         self.border = QColor(Qt.transparent)
+        self.classic = True
         self.title_key = None
         self.title_offset = 0
         self.title_distance = 0
@@ -44,24 +45,25 @@ class PreviousTrackCard(QWidget):
         self.song = ' '.join(info.get('previous_song', '').split()) if options.get('spotify_show_previous') else ''
         self.artist = ' '.join(info.get('previous_artist', '').split()) if self.song else ''
         self.pixel_aspect = pixel_aspect
+        self.classic = options.get('spotify_layout', 'classic') == 'classic'
         path = info.get('previous_art_path', '') if self.song else ''
         if path != self.art_path:
             self.art_path = path
             self.artwork = QPixmap(path) if path else QPixmap()
         if not self.song:
             self.hide()
-        elif options.get('spotify_layout', 'classic') == 'classic':
+        elif self.classic:
             self.ink, self.surface = classic_panel_colours(options)
             self.border = QColor(Qt.transparent)
         else:
             self.ink = QColor(foreground_colour(options, info.get('art_colors', ())))
             self.surface = QColor(self.ink)
-            self.surface.setAlpha(16)
+            self.surface.setAlpha(10)
             if options.get('spotify_background_mode') == 'blurred':
                 shade = 0 if self.ink.lightness() >= 128 else 255
-                self.surface = QColor(shade, shade, shade, 100)
+                self.surface = QColor(shade, shade, shade, 52)
             self.border = QColor(self.ink)
-            self.border.setAlpha(48)
+            self.border.setAlpha(24)
         self._sync_title()
         self.update()
 
@@ -92,7 +94,7 @@ class PreviousTrackCard(QWidget):
         font = QFont(self.font())
         font.setStretch(text_stretch(self.pixel_aspect))
         font.setPixelSize(max(7, min(row_height, round(self.height() * factor))))
-        font.setBold(bold)
+        font.setWeight((QFont.Bold if self.classic else QFont.Medium) if bold else QFont.Normal)
         return font
 
     def _sync_title(self):
@@ -151,9 +153,9 @@ class PreviousTrackCard(QWidget):
             painter.setRenderHint(QPainter.SmoothPixmapTransform)
             painter.drawPixmap(cover, self.artwork)
 
-        rows = [('Last seen', .18, 188, False),
-                (self.song, .26, 255, True),
-                (self.artist, .19, 210, False)]
+        rows = [('Last seen', .18, 188 if self.classic else 156, False),
+                (self.song, .26, 255 if self.classic else 235, True),
+                (self.artist, .19, 210 if self.classic else 184, False)]
         if not self.artist:
             rows.pop()
         for index, (text, factor, alpha, bold) in enumerate(rows):
@@ -291,11 +293,11 @@ class SpotifyCard(QWidget):
         visible = [label for label in self.labels if label.text()]
         heights = []
         color = foreground_colour(self.options,self.art_colors)
-        history_height = min(66, max(38, h // 10), text_rect.height() // 2)
+        history_height = min(52, max(38, h // 11), text_rect.height() // 2)
         show_previous = bool(self.previous.song) and history_height >= 32 and text_rect.width() >= 95
         self.previous.setVisible(show_previous)
         if show_previous:
-            history_width = min(280, text_rect.width())
+            history_width = min(216 if poster else 232, text_rect.width())
             history_x = text_rect.x() + ((text_rect.width() - history_width) // 2 if poster else 0)
             self.previous.setGeometry(history_x, text_rect.bottom() - history_height + 1,
                                       history_width, history_height)
@@ -320,8 +322,8 @@ class SpotifyCard(QWidget):
                 label.setFont(font)
             label.setGeometry(text_rect.x(), top, text_rect.width(), max(1,round(height*scale)))
             top += round((height+8)*scale)
-        if show_previous and not poster:
-            self.previous.move(self.previous.x(), min(top + 6, self.previous.y()))
+        if show_previous:
+            self.previous.move(self.previous.x(), min(top + 4, self.previous.y()))
 
 
 class SpotifyClassicLabel(QLabel):
