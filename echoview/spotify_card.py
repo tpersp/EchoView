@@ -29,7 +29,6 @@ class PreviousTrackCard(QWidget):
         self.pixel_aspect = 1.0
         self.ink = QColor('#edf2f7')
         self.surface = QColor(0, 0, 0, 184)
-        self.border = QColor(Qt.transparent)
         self.classic = True
         self.title_key = None
         self.title_offset = 0
@@ -54,16 +53,9 @@ class PreviousTrackCard(QWidget):
             self.hide()
         elif self.classic:
             self.ink, self.surface = classic_panel_colours(options)
-            self.border = QColor(Qt.transparent)
         else:
             self.ink = QColor(foreground_colour(options, info.get('art_colors', ())))
-            self.surface = QColor(self.ink)
-            self.surface.setAlpha(10)
-            if options.get('spotify_background_mode') == 'blurred':
-                shade = 0 if self.ink.lightness() >= 128 else 255
-                self.surface = QColor(shade, shade, shade, 52)
-            self.border = QColor(self.ink)
-            self.border.setAlpha(24)
+            self.surface = QColor(Qt.transparent)
         self._sync_title()
         self.update()
 
@@ -139,9 +131,10 @@ class PreviousTrackCard(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(self.border)
-        painter.setBrush(self.surface)
-        painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 8, 8)
+        if self.classic:
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(self.surface)
+            painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 8, 8)
         cover, row = self._row_geometry()
         if self.artwork.isNull():
             placeholder = QColor(self.ink)
@@ -268,17 +261,45 @@ class SpotifyCard(QWidget):
         # Reserve the bottom edge for progress and display safe-area insets.
         usable_h = max(1, h - margin * 2 - 25)
         poster = self.layout_name == 'poster' or w * self.pixel_aspect < h * 1.2
+        history_height = min(52, max(38, h // 11))
+        history_gap = max(6, min(14, margin // 2))
+        show_previous = bool(self.previous.song) and usable_h >= 125 and w >= 145
+        history_rect = QRect()
         if poster:
-            art_fraction = .48 if self.previous.song and h < 420 else .60
-            side = max(1, min(int(usable_h * art_fraction), int((w-2*margin)*self.pixel_aspect)))
+            art_space = max(1, int((w - 2 * margin) * self.pixel_aspect))
+            side = max(1, min(int(usable_h * .60), art_space))
             art_w = max(1, round(side / self.pixel_aspect))
-            self.artwork.setGeometry((w-art_w)//2, margin, art_w, side)
-            text_rect = QRect(margin, margin+side+gap, max(1,w-2*margin), max(1,usable_h-side-gap))
+            art_x, art_y = (w - art_w) // 2, margin
+            left_space = art_x - margin - history_gap
+            if show_previous and left_space >= 135:
+                history_w = min(216, left_space)
+                history_rect = QRect(art_x - history_gap - history_w,
+                                     art_y + max(0, (side - history_height) // 2), history_w, history_height)
+            elif show_previous:
+                history_w = min(216, w - 2 * margin)
+                history_rect = QRect((w - history_w) // 2, margin, history_w, history_height)
+                art_y += history_height + history_gap
+                side = max(1, min(int((usable_h - history_height - history_gap) * .55), art_space))
+                art_w = max(1, round(side / self.pixel_aspect))
+                art_x = (w - art_w) // 2
+            self.artwork.setGeometry(art_x, art_y, art_w, side)
+            text_y = art_y + side + gap
+            text_rect = QRect(margin, text_y, max(1, w - 2 * margin), max(1, margin + usable_h - text_y))
         else:
-            side = max(1, min(usable_h, int((w-3*margin)*self.pixel_aspect*.48)))
+            art_width_limit = max(1, int((w - 3 * margin) * .48))
+            show_previous = show_previous and art_width_limit >= 95
+            reserve = history_height + history_gap if show_previous else 0
+            side = max(1, min(usable_h - reserve, int(art_width_limit * self.pixel_aspect)))
             art_w = max(1, round(side / self.pixel_aspect))
-            self.artwork.setGeometry(margin, margin+(usable_h-side)//2, art_w, side)
+            art_y = margin + (usable_h - side - reserve) // 2
+            self.artwork.setGeometry(margin, art_y, art_w, side)
             text_rect = QRect(margin+art_w+gap, margin, max(1,w-art_w-2*margin-gap), usable_h)
+            if show_previous:
+                history_rect = QRect(margin, art_y + side + history_gap,
+                                     min(232, max(95, art_w)), history_height)
+        self.previous.setVisible(not history_rect.isEmpty())
+        if not history_rect.isEmpty():
+            self.previous.setGeometry(history_rect)
         size = self.artwork.size()
         key = (self.path, size.width(), size.height(), self.pixel_aspect)
         if key != self.scaled_key:
@@ -293,15 +314,6 @@ class SpotifyCard(QWidget):
         visible = [label for label in self.labels if label.text()]
         heights = []
         color = foreground_colour(self.options,self.art_colors)
-        history_height = min(52, max(38, h // 11), text_rect.height() // 2)
-        show_previous = bool(self.previous.song) and history_height >= 32 and text_rect.width() >= 95
-        self.previous.setVisible(show_previous)
-        if show_previous:
-            history_width = min(216 if poster else 232, text_rect.width())
-            history_x = text_rect.x() + ((text_rect.width() - history_width) // 2 if poster else 0)
-            self.previous.setGeometry(history_x, text_rect.bottom() - history_height + 1,
-                                      history_width, history_height)
-            text_rect.adjust(0, 0, 0, -history_height - 6)
         for index, label in enumerate(self.labels):
             font = QFont(label.font())
             font.setPixelSize(max(8, round(base * (1.8 if index == 0 else 1 if index == 1 else .85 if index == 2 else .75))))
@@ -322,8 +334,6 @@ class SpotifyCard(QWidget):
                 label.setFont(font)
             label.setGeometry(text_rect.x(), top, text_rect.width(), max(1,round(height*scale)))
             top += round((height+8)*scale)
-        if show_previous:
-            self.previous.move(self.previous.x(), min(top + 4, self.previous.y()))
 
 
 class SpotifyClassicLabel(QLabel):

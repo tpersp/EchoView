@@ -403,7 +403,7 @@ class DisplayWindow(QMainWindow):
                 bottom = min(bottom, max(top, bar.top() - height - 4))
         y_positions = (bottom, top) if self.disp_cfg.get('spotify_info_position', '').startswith('top') else (top, bottom)
         candidates = [QRect(x, y, width, height) for y in y_positions
-                      for x in (area.right() - width + 1, area.left())]
+                      for x in (area.left(), area.right() - width + 1)]
         geometry = next((candidate for candidate in candidates
                          if not any(candidate.intersects(blocker) for blocker in blockers)), candidates[0])
         card.setGeometry(geometry)

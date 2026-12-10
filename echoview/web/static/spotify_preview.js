@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sideBySide = layout === 'album_card' && ratio >= 1.2;
     previous.hidden = !enabled('spotify_show_previous', false) || !data.previous_song;
     screen.classList.toggle('has-previous', !previous.hidden);
-    const previousParent = layout === 'classic' ? screen : preview.querySelector('.spotify-preview-info');
+    const previousParent = layout === 'classic' ? screen : preview.querySelector('.spotify-preview-visual');
     if (previous.parentElement !== previousParent) previousParent.append(previous);
     previous.classList.toggle('centered', !sideBySide && layout !== 'classic');
     const previousTitle = previous.querySelector('[data-preview-previous-title]');
@@ -78,11 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (Math.min(...levels.map(v => (v+.05)/(luminance('#101620')+.05))) > Math.min(...levels.map(v => 1.05/(v+.05)))) textColour='#101620';
     }
     const ink = enabled('spotify_negative_font', true) ? textColour : value('spotify_font_color', '#ffffff');
-    const channels = [1,3,5].map(i => parseInt(ink.slice(i,i+2),16));
-    const darkInk = (Math.max(...channels) + Math.min(...channels)) / 2 < 128;
     screen.style.setProperty('--preview-color', ink);
-    screen.style.setProperty('--previous-scrim', darkInk ? 'rgba(255,255,255,.204)' : 'rgba(0,0,0,.204)');
-    screen.dataset.background = backgroundMode;
     screen.classList.toggle('automatic-contrast', enabled('spotify_negative_font',true));
     screen.dataset.position = value('spotify_info_position','bottom-center');
     const bar = preview.querySelector('.spotify-preview-progress');
@@ -107,6 +103,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (layout==='classic') renderClassic(preview,screen,image,width,height,ratio,value,enabled);
     else {
       for (const node of preview.querySelectorAll('.spotify-preview-art,.spotify-preview-art img,.spotify-preview-info,.spotify-preview-info > div')) node.removeAttribute('style');
+      previous.removeAttribute('style');
+      previous.classList.remove('beside');
+      if (!sideBySide && !previous.hidden) {
+        // Use the left gutter if the artwork can remain centered without
+        // crowding the history card. Otherwise show history before the art.
+        const artwork = preview.querySelector('.spotify-preview-art');
+        previous.classList.add('beside');
+        const gutter = artwork.offsetLeft;
+        const scale = screen.clientWidth / width;
+        if (gutter >= Math.max(50, 145 * scale)) {
+          previous.style.right = `${previousParent.clientWidth - gutter + 5}px`;
+          previous.style.maxWidth = `${gutter - 5}px`;
+        } else previous.classList.remove('beside');
+      }
       bar.style.top=''; bar.style.left=''; bar.style.bottom=''; bar.style.height=''; bar.style.width='';bar.style.borderRadius='';bar.style.border='';bar.style.boxSizing='';
       timing.removeAttribute('style');preview.querySelector('.spotify-preview-info').hidden=false;
     }
@@ -187,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let miniY = position.includes('top') ? safe.y + safe.h - miniHeight - m : safe.y + m;
     if (hasProgress && position.includes('top') && y > safe.y + safe.h / 2) miniY = Math.min(miniY, y - miniHeight - 4);
     if (hasProgress && !position.includes('top') && y < safe.y + safe.h / 2) miniY = Math.max(miniY, y + barHeight + 5);
-    box(previous,{x:safe.x + safe.w - miniWidth - m,y:miniY,w:miniWidth,h:miniHeight});
+    box(previous,{x:safe.x + m,y:miniY,w:miniWidth,h:miniHeight});
     previous.style.background = info.style.background;
     previous.style.setProperty('--mini-font', `${Math.max(4, miniHeight * sy / 5)}px`);
   }

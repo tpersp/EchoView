@@ -42,8 +42,15 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
             assert not card.artwork.geometry().intersects(card.previous.geometry())
             assert (card.previous.song, card.previous.artist) == ('Before Sunrise', 'Travelers')
             assert card.previous.grab().toImage().pixelColor(8, card.previous.height() // 2).red() == 198
-            assert card.previous.surface.alpha() == 10 and card.previous.border.alpha() == 24
+            assert card.previous.surface.alpha() == 0
             assert card.previous.height() <= 52 and card.previous.width() <= 232
+            if layout == 'album_card' and width >= height * 1.2:
+                assert card.previous.x() == card.artwork.x()
+                assert card.previous.y() > card.artwork.geometry().bottom()
+                assert card.previous.geometry().right() < card.labels[0].x()
+            else:
+                assert (card.previous.geometry().right() < card.artwork.x()
+                        or card.previous.geometry().bottom() < card.artwork.y())
             if width==1280:
                 card.grab().save(f'/tmp/echoview-{layout}-preview.png')
     card.resize(1024, 600)
@@ -53,14 +60,17 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
         themed = {**info, 'art_colors': ('#fff1c8', '#e4dbac')}
         card.set_track(str(path), themed, style, 1.0)
         assert card.previous.ink.name() == foreground_colour(style, themed['art_colors'])
-        assert card.previous.border.name() == card.previous.ink.name()
+        assert card.previous.surface.alpha() == 0
     live_style = {'spotify_layout':'album_card', 'spotify_background_mode':'blurred',
                   'spotify_background_dim':50, 'spotify_show_previous':True,
                   'spotify_negative_font':False, 'spotify_font_color':'#feffe0'}
     card.set_track(str(path), info, live_style, 1.0)
     app.processEvents()
     assert card.previous.ink.name() == '#feffe0'
-    assert card.previous.surface.name() == '#000000' and card.previous.surface.alpha() == 52
+    assert card.previous.surface.alpha() == 0
+    sample_area = card.previous.geometry()
+    x, y = sample_area.right() - 3, sample_area.bottom() - 3
+    assert card.grab().toImage().pixelColor(x, y) == card.blurred_pixmap.toImage().pixelColor(x, y)
     card.grab().save('/tmp/echoview-previous-blurred-preview.png')
     history = card.previous
     assert not history.title_timer.isActive()

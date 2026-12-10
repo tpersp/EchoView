@@ -371,7 +371,8 @@ form .schedule-folder-chip button { flex: 0 0 auto; border: 0; background: trans
 .spotify-preview > summary { color: var(--accent); font-size: 13px; cursor: pointer; }
 .spotify-preview-screen { position: relative; overflow: hidden; max-width: 640px; margin: 14px auto 10px; background: #101620; border: 1px solid #303d50; border-radius: 8px; color: var(--preview-color,#edf2f7); }
 .spotify-preview-content { position: absolute; inset: 5% 4% 9%; display: flex; align-items: center; gap: 4%; }
-.spotify-preview-art { position: relative; display: grid; place-items: center; background: #1c2634; font-size: 32px; color: #79d9bc; flex: 0 0 48%; aspect-ratio: 1; overflow: hidden; }
+.spotify-preview-visual { position: relative; display: flex; flex: 0 0 48%; flex-direction: column; justify-content: center; min-width: 0; max-height: 100%; }
+.spotify-preview-art { position: relative; display: grid; place-items: center; background: #1c2634; font-size: 32px; color: #79d9bc; width: 100%; min-height: 0; aspect-ratio: 1; overflow: hidden; }
 .spotify-preview-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .spotify-preview-info { min-width: 0; max-width: 100%; flex: 1; font-size: var(--preview-font,10px); overflow-wrap: anywhere; }
 .spotify-preview-info > div { margin: 0 0 .4em; }
@@ -379,10 +380,9 @@ form .schedule-folder-chip button { flex: 0 0 auto; border: 0; background: trans
 [data-preview-album] { font-size: .85em; }
 [data-preview-device] { font-size: .75em; }
 .spotify-preview-previous { display: flex; align-items: center; gap: .55em; width: min(100%, 16em); padding: .42em; border: 1px solid transparent; border-radius: 6px; font-size: var(--mini-font, .78em); text-align: left; }
-.spotify-preview-screen:not([data-layout="classic"]) .spotify-preview-previous { width: min(100%, 14em); background: color-mix(in srgb, currentColor 4%, transparent); border-color: color-mix(in srgb, currentColor 9.4%, transparent); font-size: .73em; }
-.spotify-preview-screen[data-background="blurred"] .spotify-preview-previous { background: var(--previous-scrim); }
-.spotify-preview-info > .spotify-preview-previous { margin-top: .65em; }
-.spotify-preview-info > .spotify-preview-previous.centered { margin-inline: auto; max-width: 13em; }
+.spotify-preview-visual > .spotify-preview-previous { flex: none; width: min(100%, 14em); margin-top: .45em; font-size: calc(var(--preview-font, 10px) * .73); }
+.spotify-preview-visual > .spotify-preview-previous.centered { order: -1; margin: 0 0 .45em; max-width: 13em; }
+.spotify-preview-visual > .spotify-preview-previous.beside { position: absolute; top: 50%; transform: translateY(-50%); }
 .spotify-preview-screen[data-layout="classic"] .spotify-preview-previous { position: absolute; border-color: transparent; }
 .spotify-previous-cover { position: relative; display: grid; place-items: center; flex: 0 0 2.8em; aspect-ratio: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
 .spotify-previous-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -411,9 +411,11 @@ form .schedule-folder-chip button { flex: 0 0 auto; border: 0; background: trans
 .spotify-preview-time.at-top { top: 4%; bottom: auto; }
 .spotify-preview-time.time-only { left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; }
 .spotify-preview-screen[data-layout="poster"] .spotify-preview-content, .spotify-preview-screen[data-layout="album_card"].portrait .spotify-preview-content { flex-direction: column; gap: 5%; text-align: center; }
-.spotify-preview-screen[data-layout="poster"] .spotify-preview-art, .spotify-preview-screen[data-layout="album_card"].portrait .spotify-preview-art { flex: 0 0 60%; height: 60%; max-width: 100%; }
-.spotify-preview-screen.has-previous[data-layout="poster"] .spotify-preview-art, .spotify-preview-screen.has-previous[data-layout="album_card"].portrait .spotify-preview-art { flex-basis: 48%; height: 48%; }
+.spotify-preview-screen[data-layout="poster"] .spotify-preview-visual, .spotify-preview-screen[data-layout="album_card"].portrait .spotify-preview-visual { flex: 0 0 60%; height: 60%; width: 100%; align-items: center; }
+.spotify-preview-screen[data-layout="poster"] .spotify-preview-visual .spotify-preview-art, .spotify-preview-screen[data-layout="album_card"].portrait .spotify-preview-visual .spotify-preview-art { height: 100%; width: auto; max-width: 100%; }
+.spotify-preview-screen.has-previous[data-layout="album_card"]:not(.portrait) .spotify-preview-visual .spotify-preview-art { align-self: flex-start; }
 .spotify-preview-screen[data-layout="classic"] .spotify-preview-content { inset: 0; display: block; }
+.spotify-preview-screen[data-layout="classic"] .spotify-preview-visual { display: contents; }
 .spotify-preview-screen[data-layout="classic"] .spotify-preview-art { position: absolute; background: transparent; aspect-ratio: auto; overflow: hidden; }
 .spotify-preview-screen[data-layout="classic"] .spotify-preview-info { position: absolute; box-sizing: border-box; border-radius: 8px; overflow: hidden; }
 .spotify-preview-screen[data-layout="classic"] .spotify-preview-info > div { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
