@@ -2077,8 +2077,7 @@ class DisplayWindow(QMainWindow):
                 self.setup_layout()
                 return
             if previous is not None:
-                previous.set_track(self.spotify_info, self.disp_cfg.get('spotify_show_previous'),
-                                   self.physical_pixel_aspect())
+                previous.set_track(self.spotify_info, self.disp_cfg, self.physical_pixel_aspect())
             if card and card.isVisible():
                 card.hide()
                 self.foreground_label.show()

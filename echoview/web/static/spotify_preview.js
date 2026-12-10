@@ -70,7 +70,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const levels=colours.map(luminance);
       if (Math.min(...levels.map(v => (v+.05)/(luminance('#101620')+.05))) > Math.min(...levels.map(v => 1.05/(v+.05)))) textColour='#101620';
     }
-    screen.style.setProperty('--preview-color', enabled('spotify_negative_font',true) ? textColour : value('spotify_font_color','#ffffff'));
+    const ink = enabled('spotify_negative_font', true) ? textColour : value('spotify_font_color', '#ffffff');
+    const channels = [1,3,5].map(i => parseInt(ink.slice(i,i+2),16));
+    const darkInk = (Math.max(...channels) + Math.min(...channels)) / 2 < 128;
+    screen.style.setProperty('--preview-color', ink);
+    screen.style.setProperty('--previous-scrim', darkInk ? 'rgba(255,255,255,.392)' : 'rgba(0,0,0,.392)');
+    screen.dataset.background = backgroundMode;
     screen.classList.toggle('automatic-contrast', enabled('spotify_negative_font',true));
     screen.dataset.position = value('spotify_info_position','bottom-center');
     const bar = preview.querySelector('.spotify-preview-progress');
@@ -170,6 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (hasProgress && position.includes('top') && y > safe.y + safe.h / 2) miniY = Math.min(miniY, y - miniHeight - 4);
     if (hasProgress && !position.includes('top') && y < safe.y + safe.h / 2) miniY = Math.max(miniY, y + barHeight + 5);
     box(previous,{x:safe.x + safe.w - miniWidth - m,y:miniY,w:miniWidth,h:miniHeight});
+    previous.style.background = info.style.background;
     previous.style.setProperty('--mini-font', `${Math.max(4, miniHeight * sy / 5)}px`);
   }
   function renderAll() { previews.filter(preview => preview.open).forEach(render); }

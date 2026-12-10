@@ -7,6 +7,13 @@ from echoview.presentation import text_stretch, bounded_int
 from echoview.spotify_background import background_style, background_colours, foreground_colour, BlurredArtwork
 
 
+def classic_panel_colours(options):
+    ink = QColor('#edf2f7' if options.get('spotify_negative_font', True)
+                 else options.get('spotify_font_color', '#ffffff'))
+    surface = QColor(0, 0, 0, 184) if ink.lightness() >= 128 else QColor(255, 255, 255, 210)
+    return ink, surface
+
+
 class PreviousTrackCard(QWidget):
     """A small, separate history card using already cached Spotify artwork."""
 
@@ -15,10 +22,13 @@ class PreviousTrackCard(QWidget):
         self.song = self.artist = self.art_path = ''
         self.artwork = QPixmap()
         self.pixel_aspect = 1.0
+        self.ink = QColor('#edf2f7')
+        self.surface = QColor(0, 0, 0, 184)
+        self.border = QColor(Qt.transparent)
         self.hide()
 
-    def set_track(self, info, enabled, pixel_aspect):
-        self.song = ' '.join(info.get('previous_song', '').split()) if enabled else ''
+    def set_track(self, info, options, pixel_aspect):
+        self.song = ' '.join(info.get('previous_song', '').split()) if options.get('spotify_show_previous') else ''
         self.artist = ' '.join(info.get('previous_artist', '').split()) if self.song else ''
         self.pixel_aspect = pixel_aspect
         path = info.get('previous_art_path', '') if self.song else ''
@@ -27,22 +37,36 @@ class PreviousTrackCard(QWidget):
             self.artwork = QPixmap(path) if path else QPixmap()
         if not self.song:
             self.hide()
+        elif options.get('spotify_layout', 'classic') == 'classic':
+            self.ink, self.surface = classic_panel_colours(options)
+            self.border = QColor(Qt.transparent)
+        else:
+            self.ink = QColor(foreground_colour(options, info.get('art_colors', ())))
+            self.surface = QColor(self.ink)
+            self.surface.setAlpha(16)
+            if options.get('spotify_background_mode') == 'blurred':
+                shade = 0 if self.ink.lightness() >= 128 else 255
+                self.surface = QColor(shade, shade, shade, 100)
+            self.border = QColor(self.ink)
+            self.border.setAlpha(48)
         self.update()
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(QColor('#526077'))
-        painter.setBrush(QColor('#172231'))
+        painter.setPen(self.border)
+        painter.setBrush(self.surface)
         painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 8, 8)
         height = self.height()
         pad = max(4, height // 10)
         side = height - 2 * pad
         art_width = min(self.width() // 3, max(1, round(side / self.pixel_aspect)))
         cover = QRect(pad, pad, art_width, side)
-        painter.fillRect(cover, QColor('#29384b'))
         if self.artwork.isNull():
-            painter.setPen(QColor('#9eb3c9'))
+            placeholder = QColor(self.ink)
+            placeholder.setAlpha(40)
+            painter.fillRect(cover, placeholder)
+            painter.setPen(self.ink)
             painter.drawText(cover, Qt.AlignCenter, '♫')
         else:
             painter.setRenderHint(QPainter.SmoothPixmapTransform)
@@ -52,17 +76,19 @@ class PreviousTrackCard(QWidget):
         font.setStretch(text_stretch(self.pixel_aspect))
         x = cover.right() + pad + 1
         width = max(1, self.width() - x - pad)
-        rows = [('Last seen', .18, '#9edcca', True),
-                (self.song, .26, '#f4f7fb', True),
-                (self.artist, .19, '#b7c4d5', False)]
+        rows = [('Last seen', .18, 188, False),
+                (self.song, .26, 255, True),
+                (self.artist, .19, 210, False)]
         if not self.artist:
             rows.pop()
         row_height = side // len(rows)
-        for index, (text, factor, color, bold) in enumerate(rows):
+        for index, (text, factor, alpha, bold) in enumerate(rows):
             font.setPixelSize(max(7, min(row_height, round(height * factor))))
             font.setBold(bold)
             painter.setFont(font)
-            painter.setPen(QColor(color))
+            color = QColor(self.ink)
+            color.setAlpha(alpha)
+            painter.setPen(color)
             line = QFontMetrics(font).elidedText(text, Qt.ElideRight, width)
             painter.drawText(QRect(x, pad + index * row_height, width, row_height),
                              Qt.AlignLeft | Qt.AlignVCenter, line)
@@ -123,7 +149,7 @@ class SpotifyCard(QWidget):
             text = ('Playing on ' + info['device_name'] if info.get('device_name') else '') if name == 'device' else info.get(name, '')
             label.setText(text if options.get('spotify_show_' + name, name != 'device') else '')
             label.setVisible(bool(label.text()))
-        self.previous.set_track(info, options.get('spotify_show_previous'), pixel_aspect)
+        self.previous.set_track(info, options, pixel_aspect)
         self.arrange()
 
     def paintEvent(self, event):
@@ -253,9 +279,7 @@ class SpotifyClassicLabel(QLabel):
             return
         painter=QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        color=QColor('#edf2f7' if self.options.get('spotify_negative_font',True)
-                     else self.options.get('spotify_font_color','#ffffff'))
-        panel=QColor(0,0,0,184) if color.lightness()>=128 else QColor(255,255,255,210)
+        color, panel = classic_panel_colours(self.options)
         painter.setPen(Qt.NoPen)
         painter.setBrush(panel)
         painter.drawRoundedRect(self.rect(),8,8)

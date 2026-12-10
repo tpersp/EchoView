@@ -11,7 +11,8 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
     os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
     from PIL import Image, ImageDraw
     from PySide6.QtWidgets import QApplication
-    from echoview.spotify_card import SpotifyCard
+    from echoview.spotify_card import SpotifyCard, classic_panel_colours
+    from echoview.spotify_background import foreground_colour
     from echoview.spotify_client import Playback
     from echoview import viewer
     image = Image.new('RGB',(600,600),'#162d45')
@@ -41,8 +42,25 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
             assert not card.artwork.geometry().intersects(card.previous.geometry())
             assert (card.previous.song, card.previous.artist) == ('Before Sunrise', 'Travelers')
             assert card.previous.grab().toImage().pixelColor(8, card.previous.height() // 2).red() == 198
+            assert card.previous.surface.alpha() == 16
             if width==1280:
                 card.grab().save(f'/tmp/echoview-{layout}-preview.png')
+    card.resize(1024, 600)
+    for mode in ('black', 'artwork', 'gradient', 'blurred'):
+        style = {'spotify_layout':'album_card', 'spotify_background_mode':mode,
+                 'spotify_background_dim':0, 'spotify_show_previous':True}
+        themed = {**info, 'art_colors': ('#fff1c8', '#e4dbac')}
+        card.set_track(str(path), themed, style, 1.0)
+        assert card.previous.ink.name() == foreground_colour(style, themed['art_colors'])
+        assert card.previous.border.name() == card.previous.ink.name()
+    live_style = {'spotify_layout':'album_card', 'spotify_background_mode':'blurred',
+                  'spotify_background_dim':50, 'spotify_show_previous':True,
+                  'spotify_negative_font':False, 'spotify_font_color':'#feffe0'}
+    card.set_track(str(path), info, live_style, 1.0)
+    app.processEvents()
+    assert card.previous.ink.name() == '#feffe0'
+    assert card.previous.surface.name() == '#000000' and card.previous.surface.alpha() == 100
+    card.grab().save('/tmp/echoview-previous-blurred-preview.png')
     card.set_track('',info,{'spotify_layout':'poster'},1.0)
     assert not card.labels[3].text()
     assert card.previous.isHidden()
@@ -79,6 +97,12 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
         if layout=='classic':
             assert 'Playing on Living room' in window.spotify_info_label.text()
             assert window.spotify_previous_card.isVisible() and not window.spotify_previous_card.artwork.isNull()
+            ink, surface = classic_panel_colours(window.disp_cfg)
+            assert window.spotify_previous_card.ink == ink and window.spotify_previous_card.surface == surface
+            window.disp_cfg.update(spotify_negative_font=False, spotify_font_color='#202020')
+            window.render_spotify(str(path))
+            assert window.spotify_previous_card.surface.name() == '#ffffff'
+            window.disp_cfg['spotify_negative_font'] = True
         else:
             assert window.spotify_card.labels[3].text() == 'Playing on Living room'
             assert window.spotify_card.previous.isVisible() and not window.spotify_card.previous.artwork.isNull()

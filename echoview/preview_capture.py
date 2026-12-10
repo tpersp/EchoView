@@ -27,7 +27,7 @@ def capture_background(window):
         painter = QPainter(image)
         try:
             painter.scale(image.width()/width, image.height()/height)
-            crt_layers = (window.crt_scanlines, *window.crt_overlays)
+            translucent_layers = (window.crt_scanlines, *window.crt_overlays, window.spotify_previous_card)
             # Qt's children list follows stacking order. Render everything except
             # the clock, so unsaved browser edits never show a second baked clock.
             for child in window.main_widget.children():
@@ -43,9 +43,9 @@ def capture_background(window):
                         painter.drawImage(child.rect(), frame)
                     else:
                         flags = QWidget.DrawChildren
-                        # The CRT widgets paint translucently over the prepared
+                        # These widgets paint translucently over the prepared
                         # picture. Forcing their palette background covers it.
-                        if child not in crt_layers:
+                        if child not in translucent_layers:
                             flags |= QWidget.DrawWindowBackground
                         child.render(painter, QPoint(), QRegion(), flags)
                 finally:

@@ -378,16 +378,17 @@ form .schedule-folder-chip button { flex: 0 0 auto; border: 0; background: trans
 [data-preview-song] { font-size: 1.8em; font-weight: 650; line-height: 1.2; }
 [data-preview-album] { font-size: .85em; }
 [data-preview-device] { font-size: .75em; }
-.spotify-preview-previous { display: flex; align-items: center; gap: .55em; width: min(100%, 16em); padding: .42em; background: #172231; color: #f4f7fb; border: 1px solid #526077; border-radius: 6px; font-size: var(--mini-font, .78em); text-align: left; }
+.spotify-preview-previous { display: flex; align-items: center; gap: .55em; width: min(100%, 16em); padding: .42em; background: color-mix(in srgb, currentColor 6.3%, transparent); border: 1px solid color-mix(in srgb, currentColor 19%, transparent); border-radius: 6px; font-size: var(--mini-font, .78em); text-align: left; }
+.spotify-preview-screen[data-background="blurred"] .spotify-preview-previous { background: var(--previous-scrim); }
 .spotify-preview-info > .spotify-preview-previous { margin-top: .65em; }
 .spotify-preview-info > .spotify-preview-previous.centered { margin-inline: auto; }
-.spotify-preview-screen[data-layout="classic"] .spotify-preview-previous { position: absolute; }
-.spotify-previous-cover { position: relative; display: grid; place-items: center; flex: 0 0 2.8em; aspect-ratio: 1; background: #29384b; color: #9eb3c9; }
+.spotify-preview-screen[data-layout="classic"] .spotify-preview-previous { position: absolute; border-color: transparent; }
+.spotify-previous-cover { position: relative; display: grid; place-items: center; flex: 0 0 2.8em; aspect-ratio: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
 .spotify-previous-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .spotify-previous-text { min-width: 0; line-height: 1.15; }
 .spotify-previous-text > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.spotify-previous-text small { font-size: .8em; color: #9edcca; }
-.spotify-previous-text span { color: #b7c4d5; font-size: .9em; }
+.spotify-previous-text small { font-size: .8em; color: inherit; opacity: .74; }
+.spotify-previous-text span { font-size: .9em; opacity: .82; }
 .spotify-preview-progress { position: absolute; bottom: 5%; left: 4%; right: 4%; height: 3px; border-radius: 2px; overflow: hidden; }
 .spotify-preview-progress span { display: block; height: 100%; }
 .spotify-preview-progress.at-top { top: 5%; bottom: auto; }
