@@ -22,21 +22,31 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
     path = Path(directory)/'art.png'; image.save(path)
     app = QApplication([])
     card = SpotifyCard()
-    info = {'song':'Midnight in Motion','artist':'The Echoes','album':'After Hours','device_name':'Living room'}
+    info = {'song':'Midnight in Motion','artist':'The Echoes','album':'After Hours','device_name':'Living room',
+            'previous_song':'Before Sunrise', 'previous_artist':'Travelers'}
     for layout in ('album_card','poster'):
         for width,height in ((1280,720),(720,1280),(640,480)):
             card.resize(width,height); card.show()
-            card.set_track(str(path),info,{'spotify_layout':layout,'spotify_show_device':True},1.0)
+            card.set_track(str(path),info,{'spotify_layout':layout,'spotify_show_device':True,'spotify_show_previous':True},1.0)
             assert card.labels[3].text() == 'Playing on Living room'
             app.processEvents()
             assert card.rect().contains(card.artwork.geometry())
             for label in card.labels:
                 assert card.rect().contains(label.geometry())
             assert not card.artwork.pixmap().isNull()
+            assert card.previous_label.isVisible() and card.rect().contains(card.previous_label.geometry())
+            assert all(not label.geometry().intersects(card.previous_label.geometry()) for label in card.labels)
+            if layout == 'album_card' and width >= height * 1.2:
+                assert card.previous_heading.isVisible()
+                assert card.previous_label.text() == 'Before Sunrise · Travelers'
+            else:
+                assert card.previous_heading.isHidden()
+                assert card.previous_label.text() == 'Last seen · Before Sunrise'
             if width==1280:
                 card.grab().save(f'/tmp/echoview-{layout}-preview.png')
     card.set_track('',info,{'spotify_layout':'poster'},1.0)
     assert not card.labels[3].text()
+    assert card.previous_label.isHidden()
     card.set_track('',{}, {'spotify_show_device':True},1.0)
     assert not card.labels[3].text()
     assert card.artwork.text() == 'Artwork unavailable'
@@ -56,8 +66,10 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
     for layout in ('album_card','poster','classic'):
         window.disp_cfg['spotify_layout']=layout
         window.disp_cfg['spotify_show_device']=True
+        window.disp_cfg['spotify_show_previous']=True
         window.spotify_fetch_id=window.spotify_fetch_pending=1
         window.handle_spotify_result(1,Playback('playing',song='Fixture',artist='Artist',album='Album',device_name='Living room',
+                                    previous_song='Before Sunrise',previous_artist='Travelers',
                                     art_path=str(path),progress_ms=1000,duration_ms=180000,
                                     fetched_time=time.monotonic(),next_poll_at=time.monotonic()+60))
         app.processEvents()
@@ -67,8 +79,11 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
         assert window.foreground_label.isVisible() == (layout=='classic')
         if layout=='classic':
             assert 'Playing on Living room' in window.spotify_info_label.text()
+            assert window.spotify_info_label.rows[-1][0] == 'Last seen · Before Sunrise'
         else:
             assert window.spotify_card.labels[3].text() == 'Playing on Living room'
+            assert window.spotify_card.previous_label.isVisible()
+        window.disp_cfg['spotify_show_previous']=False
         window.disp_cfg['spotify_show_device']=False
         window.render_spotify(str(path))
         if layout=='classic':
@@ -89,6 +104,7 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
                            spotify_show_progress=True,spotify_font_size=18,rotate=0)
     window.spotify_fetch_id=window.spotify_fetch_pending=3
     window.handle_spotify_result(3,Playback('playing',song='A very long title '*12,artist='Artist',album='Album',device_name='Living room',
+                                previous_song='A very long previous title '*10,
                                 art_path=str(path),progress_ms=24000,duration_ms=194000,
                                 fetched_time=time.monotonic(),next_poll_at=time.monotonic()+60))
     deadline=time.monotonic()+3
@@ -99,6 +115,12 @@ with tempfile.TemporaryDirectory(prefix='echoview-layouts-') as directory:
     for width,height in ((320,240),(240,320),(800,480),(480,800)):
         window.assigned_screen=SimpleNamespace(geometry=lambda w=width,h=height:QRect(0,0,w,h))
         window.disp_cfg['safe_area']={'left':5,'right':5,'top':5,'bottom':5}
+        window.disp_cfg['spotify_show_previous']=True
+        window.render_spotify(str(path));app.processEvents();window.updateForegroundScaled()
+        rect=window.presentation_rect()
+        assert rect.contains(window.spotify_info_label.geometry())
+        assert window.spotify_info_label.rows[-1][0].startswith('Last seen · A very long')
+        window.disp_cfg['spotify_show_previous']=False
         for position in ('top-left','top-center','top-right','bottom-left','bottom-center','bottom-right'):
             for progress in ('above_info','below_info','top-center','bottom-center'):
                 window.disp_cfg.update(spotify_info_position=position,spotify_progress_position=progress)

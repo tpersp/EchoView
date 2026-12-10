@@ -1258,6 +1258,8 @@ def index():
                     dcfg["spotify_show_artist"] = True if request.form.get(pre + "spotify_show_artist") else False
                     dcfg["spotify_show_album"] = True if request.form.get(pre + "spotify_show_album") else False
                     dcfg['spotify_show_device'] = bool(request.form.get(pre + 'spotify_show_device'))
+                    if request.form.get(pre + 'spotify_previous_present'):
+                        dcfg['spotify_show_previous'] = bool(request.form.get(pre + 'spotify_show_previous'))
                     try:
                         dcfg["spotify_font_size"] = int(request.form.get(pre + "spotify_font_size", "18"))
                     except:

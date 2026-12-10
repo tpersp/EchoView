@@ -62,6 +62,35 @@ def test_poll_interval_and_config_change(tmp_path):
     assert len(calls) == 3
 
 
+def test_last_seen_uses_only_existing_playback_responses(tmp_path):
+    now = [100]
+    cfg = settings()
+    calls = []
+    tracks = iter([('a', 'First', True), ('a', 'First', True), ('b', 'Paused', False),
+                   ('c', 'Current', True), ('c', 'Current', True), ('d', 'Other account', True)])
+
+    def current_playback(**kwargs):
+        track_id, title, active = next(tracks)
+        calls.append(track_id)
+        payload = playing()
+        payload['is_playing'] = active
+        payload['item'].update(id=track_id, name=title)
+        return payload
+
+    poller = spotify.SpotifyPoller(lambda: cfg, tmp_path / 'token', clock=lambda: now[0],
+                                   client_factory=lambda _: SimpleNamespace(current_playback=current_playback))
+    for expected in ('', '', '', 'First', 'First'):
+        result = poller.fetch()
+        assert result.previous_song == expected
+        if expected:
+            assert result.previous_artist == 'Artist'
+        assert poller.fetch() is result
+        now[0] += 5
+    cfg['spotify']['client_id'] = 'another'
+    assert poller.fetch().previous_song == ''
+    assert calls == ['a', 'a', 'b', 'c', 'c', 'd']
+
+
 @pytest.mark.parametrize("payload, status", [(None, "unavailable"), ({}, "unavailable"),
     ({"is_playing": True, "currently_playing_type": "ad", "item": {}}, "unavailable"),
     ({"is_playing": False, "item": {"album": None, "artists": None}}, "paused")])

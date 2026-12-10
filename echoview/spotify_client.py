@@ -32,6 +32,8 @@ class Playback:
     shuffle: bool = False
     repeat: str = "off"
     art_colors: tuple = ()
+    previous_song: str = ""
+    previous_artist: str = ""
 
 
 def number(value):
@@ -114,6 +116,21 @@ class SpotifyPoller:
         self.art_cache = OrderedDict()
         self.art_palettes = {}
         self.art_retry = {}
+        self.observed_track = None
+        self.previous_track = None
+
+    def _record_track(self, result):
+        if result.status in ("authorization_required", "access_denied"):
+            self.observed_track = self.previous_track = None
+        if result.status != "playing" or not result.song:
+            return result
+        identity = result.track_id or (result.song, result.artist, result.album, result.duration_ms)
+        if self.observed_track is None or identity != self.observed_track[0]:
+            self.previous_track = self.observed_track
+        self.observed_track = (identity, result.song, result.artist)
+        if self.previous_track:
+            return replace(result, previous_song=self.previous_track[1], previous_artist=self.previous_track[2])
+        return result
 
     def _client(self, cfg):
         import spotipy
@@ -193,6 +210,7 @@ class SpotifyPoller:
                     self.next_poll = 0
                     self.end_check_key = None
                     self.failures = 0
+                    self.observed_track = self.previous_track = None
                 if self.clock() < self.next_poll:
                     return self.result
                 if not all(cfg.get(k) for k in ("client_id", "redirect_uri")):
@@ -234,7 +252,7 @@ class SpotifyPoller:
             else:
                 # Provider Retry-After and error backoff begin after the response.
                 self.next_poll = self.clock() + delay
-            self.result = replace(result, next_poll_at=self.next_poll)
+            self.result = replace(self._record_track(result), next_poll_at=self.next_poll)
             if self.publisher:
                 try:
                     self.publisher(self.result, cfg)

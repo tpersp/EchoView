@@ -389,6 +389,21 @@ def test_spotify_device_toggle_saves_and_survives_presets(workflow):
     assert presets.restore(cfg,preset)['displays']['HDMI-1']['spotify_show_device'] is True
 
 
+def test_spotify_previous_toggle_survives_cached_forms_and_presets(workflow):
+    client, cfg, saves, restarts, root = workflow
+    form = {'action': 'update_displays', 'HDMI-1_mode': 'spotify',
+            'HDMI-1_spotify_previous_present': '1', 'HDMI-1_spotify_show_previous': '1'}
+    assert client.post('/', data=form).status_code == 302
+    assert cfg['displays']['HDMI-1']['spotify_show_previous'] is True
+    preset = presets.snapshot(cfg)
+    assert client.post('/', data={'action': 'update_displays', 'HDMI-1_mode': 'spotify'}).status_code == 302
+    assert cfg['displays']['HDMI-1']['spotify_show_previous'] is True
+    del form['HDMI-1_spotify_show_previous']
+    assert client.post('/', data=form).status_code == 302
+    assert cfg['displays']['HDMI-1']['spotify_show_previous'] is False
+    assert presets.restore(cfg, preset)['displays']['HDMI-1']['spotify_show_previous'] is True
+
+
 def test_old_preset_keeps_device_line_off(workflow):
     client, cfg, saves, restarts, root = workflow
     preset = presets.snapshot(cfg)

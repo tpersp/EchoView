@@ -21,6 +21,10 @@ class SpotifyCard(QWidget):
         for label in self.labels:
             label.setWordWrap(True)
             label.setTextFormat(Qt.PlainText)
+        self.previous_heading = QLabel('Last seen', self)
+        self.previous_label = QLabel(self)
+        self.previous_label.setTextFormat(Qt.PlainText)
+        self.previous_song = self.previous_artist = ''
         self.pixmap = QPixmap()
         self.path = None
         self.rotation = None
@@ -60,6 +64,8 @@ class SpotifyCard(QWidget):
             text = ('Playing on ' + info['device_name'] if info.get('device_name') else '') if name == 'device' else info.get(name, '')
             label.setText(text if options.get('spotify_show_' + name, name != 'device') else '')
             label.setVisible(bool(label.text()))
+        self.previous_song = info.get('previous_song', '') if options.get('spotify_show_previous') else ''
+        self.previous_artist = info.get('previous_artist', '')
         self.arrange()
 
     def paintEvent(self, event):
@@ -118,6 +124,7 @@ class SpotifyCard(QWidget):
         visible = [label for label in self.labels if label.text()]
         heights = []
         color = foreground_colour(self.options,self.art_colors)
+        text_rect = self._arrange_previous(text_rect, base, color, poster)
         for index, label in enumerate(self.labels):
             font = QFont(label.font())
             font.setPixelSize(max(8, round(base * (1.8 if index == 0 else 1 if index == 1 else .85 if index == 2 else .75))))
@@ -132,8 +139,47 @@ class SpotifyCard(QWidget):
         scale = min(1, text_rect.height()/max(1,total))
         top = text_rect.y() + max(0,round((text_rect.height()-total*scale)/2))
         for label, height in zip(visible, heights):
+            if not self.previous_label.isHidden() and scale < 1:
+                font = label.font()
+                font.setPixelSize(max(7, round(font.pixelSize() * scale)))
+                label.setFont(font)
             label.setGeometry(text_rect.x(), top, text_rect.width(), max(1,round(height*scale)))
             top += round((height+8)*scale)
+        if not self.previous_heading.isHidden():
+            history_top = min(top + 6, self.previous_heading.y())
+            self.previous_heading.move(text_rect.x(), history_top)
+            self.previous_label.move(text_rect.x(), history_top + self.previous_heading.height())
+
+    def _arrange_previous(self, rect, base, color, poster):
+        show = bool(self.previous_song) and rect.height() >= 24
+        self.previous_label.setVisible(show)
+        self.previous_heading.setVisible(show and not poster)
+        if not show:
+            return rect
+
+        font = QFont(self.font())
+        font.setPixelSize(max(8, min(round(base * .8), rect.height() // 3)))
+        font.setStretch(text_stretch(self.pixel_aspect))
+        metrics = QFontMetrics(font)
+        line_height = metrics.height() + 2
+        bottom = rect.y() + rect.height()
+        title = ' '.join(self.previous_song.split())
+        if poster:
+            text = 'Last seen · ' + title
+        else:
+            text = ' · '.join(part for part in (title, ' '.join(self.previous_artist.split())) if part)
+            heading_font = QFont(font)
+            heading_font.setBold(True)
+            self.previous_heading.setFont(heading_font)
+            self.previous_heading.setStyleSheet('color: ' + color + '; background: transparent;')
+            self.previous_heading.setGeometry(rect.x(), bottom - 2 * line_height, rect.width(), line_height)
+        self.previous_label.setFont(font)
+        self.previous_label.setStyleSheet('color: ' + color + '; background: transparent;')
+        self.previous_label.setAlignment((Qt.AlignHCenter if poster else Qt.AlignLeft) | Qt.AlignVCenter)
+        self.previous_label.setText(metrics.elidedText(text, Qt.ElideRight, rect.width()))
+        self.previous_label.setGeometry(rect.x(), bottom - line_height, rect.width(), line_height)
+        reserve = line_height * (1 if poster else 2) + 6
+        return rect.adjusted(0, 0, 0, -min(reserve, rect.height() - 1))
 
 
 class SpotifyClassicLabel(QLabel):
@@ -152,6 +198,8 @@ class SpotifyClassicLabel(QLabel):
             if text and options.get('spotify_show_'+name,name!='device'):
                 # Metadata is always plain text; one bounded row per field.
                 self.rows.append((' '.join(text.split()),factor,name=='song'))
+        if options.get('spotify_show_previous') and info.get('previous_song'):
+            self.rows.append(('Last seen · ' + ' '.join(info['previous_song'].split()), .78, False))
         self.updateGeometry()
         self.update()
 

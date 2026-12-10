@@ -373,11 +373,14 @@ form .schedule-folder-chip button { flex: 0 0 auto; border: 0; background: trans
 .spotify-preview-content { position: absolute; inset: 5% 4% 9%; display: flex; align-items: center; gap: 4%; }
 .spotify-preview-art { position: relative; display: grid; place-items: center; background: #1c2634; font-size: 32px; color: #79d9bc; flex: 0 0 48%; aspect-ratio: 1; overflow: hidden; }
 .spotify-preview-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.spotify-preview-info { min-width: 0; flex: 1; font-size: var(--preview-font,10px); overflow-wrap: anywhere; }
+.spotify-preview-info { min-width: 0; max-width: 100%; flex: 1; font-size: var(--preview-font,10px); overflow-wrap: anywhere; }
 .spotify-preview-info > div { margin: 0 0 .4em; }
 [data-preview-song] { font-size: 1.8em; font-weight: 650; line-height: 1.2; }
 [data-preview-album] { font-size: .85em; }
 [data-preview-device] { font-size: .75em; }
+[data-preview-previous] { font-size: .78em; }
+.spotify-preview-screen:not([data-layout="classic"]) [data-preview-previous] { margin-top: .55em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+[data-preview-previous].stacked [data-preview-previous-heading] { display: block; font-weight: 650; }
 .spotify-preview-progress { position: absolute; bottom: 5%; left: 4%; right: 4%; height: 3px; border-radius: 2px; overflow: hidden; }
 .spotify-preview-progress span { display: block; height: 100%; }
 .spotify-preview-progress.at-top { top: 5%; bottom: auto; }

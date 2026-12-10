@@ -12,6 +12,8 @@
     {{ f.toggle(pre ~ 'spotify_show_artist','Artist',dcfg.get('spotify_show_artist',true)) }}
     {{ f.toggle(pre ~ 'spotify_show_album','Album',dcfg.get('spotify_show_album',true)) }}
     {{ f.toggle(pre ~ 'spotify_show_device','Playing on device',dcfg.get('spotify_show_device',false)) }}
+    <input type="hidden" name="{{ pre }}spotify_previous_present" value="1">
+    {{ f.toggle(pre ~ 'spotify_show_previous','Last seen track',dcfg.get('spotify_show_previous',false)) }}
     {{ f.toggle(pre ~ 'spotify_show_progress','Playback progress',dcfg.get('spotify_show_progress',false)) }}
     <input type="hidden" name="{{ pre }}spotify_time_present" value="1">
     {{ f.toggle(pre ~ 'spotify_show_time','Elapsed / total time',dcfg.get('spotify_show_time',false)) }}

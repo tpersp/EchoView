@@ -2202,6 +2202,7 @@ class DisplayWindow(QMainWindow):
             self.spotify_info = {
                 "song": result.song, "artist": result.artist, "album": result.album,
                 "device_name": result.device_name,
+                "previous_song": result.previous_song, "previous_artist": result.previous_artist,
                 "art_colors": result.art_colors,
                 "progress_ms": result.progress_ms, "duration_ms": result.duration_ms,
                 "fetched_time": result.fetched_time,
